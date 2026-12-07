@@ -1,11 +1,12 @@
 import { useState } from 'react'
 
-export type Look = { skin: number; hair: number; hairColor: number; nose: number; hat: number }
-export const defaultLook: Look = { skin: 0, hair: 1, hairColor: 1, nose: 0, hat: 0 }
+import { img } from './art'
+import { classes, classText, defaultLook, type HeroClass, type Look } from '../supabase/functions/_shared/model'
 
 const SKIN = ['#f5d0b0', '#e0a878', '#b9774a', '#8a5233', '#f2c7c0']
 const HAIRC = ['#2b1a0e', '#7a4a22', '#d9a441', '#b3321f', '#cfcfcf']
 const OPTS: [keyof Look, string, number, string[]?][] = [
+  ['portrait', 'Portré', 15, ['Rajzolt', ...Array.from({ length: 14 }, (_, i) => `Portré ${i + 1}`)]],
   ['skin', 'Arc', 5],
   ['hair', 'Haj', 4, ['Kopasz', 'Rövid', 'Hosszú', 'Tüskés']],
   ['hairColor', 'Hajszín', 5],
@@ -13,7 +14,8 @@ const OPTS: [keyof Look, string, number, string[]?][] = [
   ['hat', 'Sapka', 4, ['Nincs', 'Sapka', 'Sisak', 'Varázslósüveg']],
 ]
 
-export default function Avatar({ look, size = 96 }: { look: Look; size?: number }) {
+export default function Avatar({ look = defaultLook, size = 96 }: { look?: Look; size?: number }) {
+  if (look.portrait) return <img className="pix avatar" src={img(`portraits/${look.portrait}.png`)} width={size} height={size} alt="Karakter portré" />
   const sk = SKIN[look.skin], hc = HAIRC[look.hairColor]
   return (
     <svg viewBox="0 0 100 100" width={size} height={size} className="avatar" role="img" aria-label="Karakter portré">
@@ -41,32 +43,29 @@ export default function Avatar({ look, size = 96 }: { look: Look; size?: number 
   )
 }
 
-type Cls = 'Harcos' | 'Tolvaj' | 'Mágus'
-
-export function Creator({ onCreate }: { onCreate: (name: string, cls: Cls, look: Look) => void }) {
+export function Creator({ onCreate, busy }: { onCreate: (name: string, cls: HeroClass, look: Look) => void; busy: boolean }) {
   const [name, setName] = useState('')
-  const [cls, setCls] = useState<Cls>('Harcos')
+  const [cls, setCls] = useState<HeroClass>('Harcos')
   const [look, setLook] = useState<Look>(defaultLook)
   const step = (k: keyof Look, n: number, d: number) => setLook({ ...look, [k]: (look[k] + d + n) % n })
   return (
-    <div className="game creator">
-      <h1>Hozd létre a hősöd</h1>
-      <Avatar look={look} size={180} />
-      <input placeholder="Neved" value={name} maxLength={16} onChange={e => setName(e.target.value)} />
-      {OPTS.map(([k, label, n, names]) => (
+    <div className="creator">
+      <h2>Új kalandor</h2>
+      <div className="creator-id"><Avatar look={look} size={72} /><label>A hős neve<input placeholder="Karaktered neve" value={name} maxLength={32} onChange={e => setName(e.target.value)} /></label></div>
+      <details><summary>Külső testreszabása</summary>{OPTS.filter(([k]) => k === 'portrait' || look.portrait === 0).map(([k, label, n, names]) => (
         <div className="opt" key={k}>
           <button onClick={() => step(k, n, -1)} aria-label={`${label} előző`}>◀</button>
           <span>{label}: {names ? names[look[k]] : look[k] + 1}</span>
           <button onClick={() => step(k, n, 1)} aria-label={`${label} következő`}>▶</button>
         </div>
-      ))}
+      ))}</details>
       <div className="row">
-        {(['Harcos', 'Tolvaj', 'Mágus'] as Cls[]).map(c => (
-          <button key={c} className={cls === c ? 'on' : ''} onClick={() => setCls(c)}>{c}</button>
+        {classes.map(c => (
+          <button key={c} aria-pressed={cls === c} className={cls === c ? 'on' : ''} onClick={() => setCls(c)}>{c}</button>
         ))}
       </div>
-      <small>Harcos: erő · Tolvaj: ügyesség · Mágus: intelligencia</small>
-      <button className="start" onClick={() => onCreate(name, cls, look)}>Kezdés</button>
+      <p>{classText[cls]}</p>
+      <button className="primary" disabled={!name.trim() || busy} onClick={() => onCreate(name, cls, look)}>Kaland indítása</button>
     </div>
   )
 }
