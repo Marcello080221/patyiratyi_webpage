@@ -1,4 +1,4 @@
-import { attributes, classes, dayKey, defaultLook, integer, mainAttr, requireRule, seeded, slots, type Hero, type HeroClass, type Look, type Item, type Gem, type Random, type Slot, type Attribute, type Attrs } from './model.ts'
+import { attributes, classes, dayKey, defaultLook, lookLimits, integer, mainAttr, requireRule, seeded, slots, type Hero, type HeroClass, type Look, type Item, type Gem, type Random, type Slot, type Attribute, type Attrs } from './model.ts'
 import { item, offers, rivals, shopStock } from './content.ts'
 import { district } from './city.ts'
 
@@ -20,8 +20,7 @@ function label(value: unknown, max: number) {
 }
 function lookOf(value: unknown): Look {
   const obj = rec(value ?? defaultLook)
-  const limits: Look = {portrait: 14, skin: 4, hair: 3, hairColor: 4, nose: 2, hat: 3}
-  return Object.fromEntries(Object.entries(limits).map(([k, limit]) => [k, num(obj[k] ?? defaultLook[k as keyof Look], 0, limit)])) as Look
+  return Object.fromEntries(Object.entries(lookLimits).map(([k, limit]) => [k, num(obj[k] ?? defaultLook[k as keyof Look], 0, limit)])) as Look
 }
 function attribute(v: unknown) {
   requireRule(attributes.includes(v as Attribute), 'Ismeretlen tulajdonság.')

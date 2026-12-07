@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { applyCommand, publicHero } from '../supabase/functions/_shared/engine.ts'
-import { defaultLook, classes, seeded, minute, dayKey } from '../supabase/functions/_shared/model.ts'
+import { defaultLook, classes, mainAttr, seeded, minute, dayKey } from '../supabase/functions/_shared/model.ts'
 import { refreshDay, importHero } from '../supabase/functions/_shared/hero.ts'
 import { fighter, fight } from '../supabase/functions/_shared/combat.ts'
 import { encounter } from '../supabase/functions/_shared/content.ts'
@@ -31,7 +31,7 @@ for(const cls of classes)test(cls+' az első szintről a kazamata végéig eljut
   for(let n=0;!g.h.key && n<300;n++){
     if(g.h.thirst<10)g.wait(24*60*minute)
     g.trip()
-    while(g.h.points>0)g.action({type:'train',attr:g.h.points%2?'con':({Harcos:'str',Felderítő:'dex',Mágus:'int'})[cls]})
+    while(g.h.points>0)g.action({type:'train',attr:g.h.points%2?'con':mainAttr[cls]})
     const weapon=g.h.stock.smith.find(it=>it.slot==='weapon' && it.atk>g.h.eq.weapon.atk && it.price<=g.h.gold && g.h.inv.length<20)
     if(weapon){g.action({type:'buy',id:weapon.id});g.action({type:'equip',id:weapon.id})}
     for(const it of [...g.h.inv])g.action({type:'sell',id:it.id})
