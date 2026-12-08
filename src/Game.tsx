@@ -73,6 +73,7 @@ function GameSession({local,session,recovery,onRecovered}:{local:boolean;session
   const props={h:h!,now,act}
   const resource=(id:'coin'|'thirst'|'mushroom',value:number|string,label:string)=><span className={'resource '+id} title={label} aria-label={label+' '+value}><Icon id={id} size={16}/>{value}</span>
   const pageTitle=place==='town'?'Várostérkép':places[place][0]
+  const sceneArt=place==='tavern'&&h?.trip?'region-'+h.trip.offer.region:places[place][1]
   return <div className="world">
     <header className="mast"><button className="mobile-menu" aria-label="Helyszínek menü" aria-expanded={mobileNav} onClick={()=>setMobileNav(!mobileNav)}><Icon id="menu"/></button>
       <button className="wordmark" onClick={()=>open('town')}><span><Icon id="seal" size={29}/></span>Pecsétváros</button>
@@ -89,7 +90,7 @@ function GameSession({local,session,recovery,onRecovered}:{local:boolean;session
         {error && <div className="notice error" role="alert">{error} {writable&&<button onClick={()=>void sync()}>Frissítés</button>}</div>}
         <div className={'columns '+(place==='town'?'home':'')}><div className="main-column">
         {place==='town'?<><TownMap open={open}/><div className="subheading"><h2>Városi helyszínek</h2><span className="rule"/></div><div className="location-grid">{(['tavern','arena','dungeon','smith'] as const).map(p=><button className="location-card" key={p} onClick={()=>open(p)}><img src={art(places[p][1])} alt=""/><div><h3>{places[p][0]}</h3><span>{descriptions[p]}</span></div></button>)}</div></>
-        :<>{place!=='profile'&&<div className="scene" style={{backgroundImage:'url('+art(places[place][1])+')'}} role="img" aria-label={places[place][0]}/>}
+        :<>{place!=='profile'&&<div className="scene" style={{backgroundImage:'url('+art(sceneArt)+')'}} role="img" aria-label={pageTitle}/>}
           {h?<fieldset disabled={busy} className="actions">{place==='profile'?<Profile {...props}/>:place==='tavern'?<Tavern {...props}/>:place==='arena'?<Arena {...props}/>:place==='dungeon'?<Dungeon {...props}/>:place==='mine'?<Mine {...props}/>:place==='casino'?<Casino {...props}/>:place==='district'?<DistrictView {...props}/>:<Merchant {...props} shop={place}/>}</fieldset>
           :<section className="panel visitor"><h2>{place==='profile'?'A hősöd':places[place][0]}</h2><p>{descriptions[place]??'A kalandorod itt folytathatja az útját.'}</p><button className="primary" onClick={()=>setShowCreate(true)}>{writable?'Hős létrehozása':'Belépés a játékba'}</button></section>}</>}
         </div><aside className="journal">
@@ -104,7 +105,7 @@ function GameSession({local,session,recovery,onRecovered}:{local:boolean;session
       {error&&<p role="alert">{error}</p>}
     </Modal>}
     {credits&&<Modal title="Alkotók és források" close={()=>setCredits(false)}><h2>Alkotók és források</h2><p>Bachraty Marcell · Pecsétváros</p><p>A város és helyszínei a játékhoz készült képregény-illusztrációk.</p><p><a href={import.meta.env.BASE_URL+'art/equipment/CREDITS.txt'} target="_blank" rel="noreferrer">Felszerelések és licencek</a></p><p><a href={import.meta.env.BASE_URL+'art/cast/CREDITS.txt'} target="_blank" rel="noreferrer">Szereplők és szörnyek</a></p></Modal>}
-    {replay&&h&&<Battle replay={replay} hero={h} close={()=>setReplay(null)}/>}
+    {replay&&h&&<Battle replay={replay} hero={h} place={place} close={()=>setReplay(null)}/>}
   </div>
 }
 export default function Game() {

@@ -4,14 +4,17 @@ export type HeroClass = typeof classes[number]
 export const attributes = ['str', 'dex', 'int', 'con', 'lck'] as const
 export type Attribute = typeof attributes[number]
 export type Attrs = Record<Attribute, number>
-export const slots = ['weapon', 'head', 'chest', 'boots', 'shield'] as const
+export const slots = ['weapon', 'head', 'chest', 'gloves', 'belt', 'boots', 'necklace', 'ring', 'charm', 'shield'] as const
 export type Slot = typeof slots[number]
 export type Shop = 'smith' | 'magic'
 export type Look = { portrait: number; skin: number; hair: number; hairColor: number; nose: number; hat: number; eyeColor: number; eyes: number; mouth: number }
 export const defaultLook: Look = { portrait: 0, skin: 0, hair: 1, hairColor: 1, nose: 0, hat: 0, eyeColor: 0, eyes: 0, mouth: 0 }
 export const lookLimits: Look = { portrait: 14, skin: 9, hair: 5, hairColor: 6, nose: 3, hat: 3, eyeColor: 5, eyes: 3, mouth: 3 }
 export const attrNames: Record<Attribute, string> = { str: 'Erő', dex: 'Ügyesség', int: 'Értelem', con: 'Kitartás', lck: 'Szerencse' }
-export const slotNames: Record<Slot, string> = { weapon: 'Fegyver', head: 'Fejfedő', chest: 'Vért', boots: 'Lábbeli', shield: 'Pajzs' }
+export const slotNames: Record<Slot, string> = {
+  weapon: 'Fegyver', head: 'Fejfedő', chest: 'Vért', gloves: 'Kesztyű', belt: 'Öv',
+  boots: 'Lábbeli', necklace: 'Nyaklánc', ring: 'Gyűrű', charm: 'Talizmán', shield: 'Pajzs',
+}
 export const mainAttr = { Harcos: 'str', Felderítő: 'dex', Mágus: 'int', 'Ork berserker': 'str', Paladin: 'str', Árnypenge: 'dex', Druida: 'int', Bárd: 'dex', Nekromanta: 'int', Démonlovag: 'str', Rúnakovács: 'str', Sárkányőr: 'str' } as const satisfies Record<HeroClass, Attribute>
 export const classText: Record<HeroClass, string> = {
   Harcos: 'Pajzzsal a fizikai támadások 25%-át kivédi.',
@@ -31,7 +34,7 @@ export const rarities = ['Közönséges', 'Ritka', 'Epikus', 'Legendás']
 export const capacity = 20
 export const minute = 60_000
 export type Gem = { t: Attribute | 'all'; lv: number; size: number }
-export type Item = { id: string; name: string; slot: Slot; rarity: number; atk: number; def: number; price: number; socket?: Gem; art?: 'epic' }
+export type Item = { id: string; name: string; slot: Slot; rarity: number; atk: number; def: number; price: number; socket?: Gem; bonus?: {attr: Attribute; value: number}; art?: 'epic' }
 export type Offer = { region: number; cost: number; wait: number }
 export type Expedition = { offer: Offer; seed: number; step: number; heroism: number; clues: number; stage: 'trail' | 'battle' | 'loot' | 'rest' | 'finish'; until: number; loot: Item; midLoot?: boolean }
 export type Enemy = { name: string; cls: HeroClass; lvl: number; hp: number; atk: number; armor: number; luck: number; shield: boolean; sprite: string }
@@ -58,8 +61,12 @@ export const trainCost = (value: number) => Math.ceil(value * value * 1.5)
 export const saleValue = (item: Item) => Math.floor(item.price * 0.4)
 export const potionPrices: Record<number, number> = { 0.125: 40, 5: 250, 30: 1200 }
 export function total(hero: Hero, attr: Attribute, now: number) {
-  const gems = Object.values(hero.eq).reduce((sum, item) => sum + (item.socket && (item.socket.t === attr || item.socket.t === 'all') ? item.socket.lv : 0), 0)
-  return Math.round((hero.attrs[attr] + gems) * (hero.buffs.some(b => b.a === attr && b.until > now) ? 1.25 : 1))
+  const equipmentBonus = Object.values(hero.eq).reduce((sum, item) => {
+    const gem = item.socket
+    const socketBonus = gem && (gem.t === attr || gem.t === 'all') ? gem.lv : 0
+    return sum + socketBonus + (item.bonus?.attr === attr ? item.bonus.value : 0)
+  }, 0)
+  return Math.round((hero.attrs[attr] + equipmentBonus) * (hero.buffs.some(b => b.a === attr && b.until > now) ? 1.25 : 1))
 }
 export const dayKey = (now: number) => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Budapest', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now)
 export function seeded(seed: number) {

@@ -40,7 +40,7 @@ export function newHero(name: string, cls: HeroClass, look: Look, now: number, r
   const attrs = {str: 5, dex: 5, int: 5, con: 5, lck: 5}
   attrs[mainAttr[cls]] = 10
   const hero: Hero = { schema: 1, name: label(name, 32), cls, look: lookOf(look), attrs, lvl: 1, xp: 0, gold: 100, thirst: 100, mushrooms: 2, points: 0,
-    inv: [], eq: {weapon: item(rng, 1, 'weapon', 0)}, buffs: [], gems: [], mine: 1, day: dayKey(now), beers: 0, arenaWins: 0, honor: 0,
+    inv: [], eq: {weapon: item(rng, 1, 'weapon', 0, cls)}, buffs: [], gems: [], mine: 1, day: dayKey(now), beers: 0, arenaWins: 0, honor: 0,
     arenaAt: 0, rivals: rivals(rng, 1), dungeonAt: 0, floors: 0, key: false, offers: offers(rng), trip: null, stock: {smith: shopStock(rng, 1, 'smith', cls), magic: shopStock(rng, 1, 'magic', cls)},
     cards: null, chest: [], note: 'A fogadós két munkát is félretett neked.', seed: integer(rng, 1, 0xffffffff) }
   if (cls === 'Harcos') hero.eq.shield = item(rng, 1, 'shield', 0)

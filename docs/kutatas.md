@@ -52,6 +52,8 @@ Az eredeti felszerelés általában kilenc helyet tölt ki. A pajzs vagy az orgy
 
 ## Elsődleges források
 
+A december 8-i felületfejlesztéshez a hivatalos karakterlap-leírást és a fejlesztők felülettervezési jegyzetét is átnéztük. Pecsétvárosban kilenc alapfelszerelési hely és a harcos külön pajzshelye használható. A bolti összehasonlítás a tárgy, a foglalt drágakő és az aktív bájital együttes hatásával számol. A várostérkép, a portrék és a helyszínkártyák kis képernyőn is közvetlenül elérhetők. [Karakterlap](https://playa-games.helpshift.com/hc/en/4-shakes-fidget-1653988985/faq/107-character-screen/) · [A fejlesztők felülettervezési jegyzete](https://home.sfgame.net/sk/blog/producers-notes/producers-note-21-1/)
+
 [^expedicio]: Playa Games, [Expedíciók](https://playa-games.helpshift.com/hc/hu/4-shakes-fidget-1653988985/faq/237-expeditions/).
 [^fogado]: Playa Games, [Tavern](https://playa-games.helpshift.com/hc/en/4-shakes-fidget-1653988985/faq/16-tavern/).
 [^fejlesztes]: Playa Games, [Upgrades](https://playa-games.helpshift.com/hc/en/4-shakes-fidget-1653988985/faq/344-upgrades/).

@@ -63,3 +63,18 @@ input,select{width:100%;border:1px solid #a89169;background:#fff7e6;color:#293d3
 .equipment-slot{min-height:80px;text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:1px solid #766e54;border-radius:4px;background:#2c4140;padding:5px}.equipment-slot small{color:#e1c994}.equipment-slot strong,.equipment-slot span{font-size:.76rem;line-height:1.25}.equipment-slot span{color:#cbc5af}
 .mobile-start{display:none}.portrait-fan{height:88px;display:flex;align-items:center;justify-content:center;padding:4px}.portrait-fan img{width:56px;height:65px;object-fit:cover;border:2px solid #bc9a62;background:#3a4d48;border-radius:26px 26px 7px 7px}.portrait-fan img:first-child{transform:rotate(-13deg) translateX(6px)}.portrait-fan img:nth-child(2){z-index:1;transform:scale(1.13)}.portrait-fan img:last-child{transform:rotate(13deg) translateX(-6px)}
 @media(max-width:700px){.page-title .mobile-start{display:inline-flex;background:#e4b66e;border:1px solid #a87e47;color:#2c3029;padding:7px 10px;border-radius:4px;font-weight:650}.page-title:has(.mobile-start) .title-seal{display:none}.portrait-fan img{width:40px;height:52px}.loadout{grid-template-columns:1fr}.loadout .profile-id{flex-direction:row;flex-wrap:wrap}.loadout .profile-id>.avatar{width:70px;height:70px}.equipment-slots{padding-top:0}.goods-grid{grid-template-columns:repeat(auto-fit,minmax(min(130px,100%),1fr))}}
+.gear-detail strong,.gear-detail small,.gear-detail>span{display:block}
+.gear-detail>span{font-size:.875rem;font-weight:650;color:#315342;margin-top:3px}
+.gear-compare{color:#665b49;font-size:.81rem;border-top:1px solid #bcab8c;padding-top:6px;align-self:start}
+.gear-compare small{display:block}.gear-compare span+span::before{content:' · '}
+.gear-compare .gain{color:#25614b;font-weight:650}.gear-compare .loss{color:#8f392d}
+.dungeon-route{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(204px,100%),1fr));gap:7px;padding:0;list-style:none;margin:0}
+.dungeon-route li{display:flex;align-items:center;gap:10px;padding:7px;background:#eaddc1;border:1px solid #bfaf91;border-radius:4px}
+.dungeon-route img{object-fit:contain;background:#263a39;border-radius:4px;flex:none}
+.dungeon-route li.current{border:2px solid #77622f;background:#f4e3b2}
+.dungeon-route .cleared{background:#e2e4c9}
+.dungeon-route small,.dungeon-route strong{display:block}.dungeon-route strong{font:600 1rem Georgia,serif}
+.battle-portrait{position:relative;display:grid;place-items:center}
+.impact{position:absolute;bottom:1px;left:50%;transform:translateX(-50%);white-space:nowrap;color:#fff4d8;background:#713c33;border:1px solid #b89a65;padding:1px 9px;border-radius:3px;font-weight:750;font-size:.94rem}
+.impact.crit{background:#83532b;color:#ffe8a5}.impact.block,.impact.dodge{background:#315f58}
+.expedition-offer{overflow:hidden}.region-preview{display:block;width:calc(100% + 28px);margin:-14px -14px 12px;aspect-ratio:3;object-fit:cover}

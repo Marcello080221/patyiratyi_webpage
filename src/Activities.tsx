@@ -1,10 +1,11 @@
 import { useState } from 'react'
-import { type Hero, type Command, minute, capacity, attrNames, slots, attributes, slotNames, saleValue, potionPrices, trainCost, total, rarities, type Shop, type Item } from '../supabase/functions/_shared/model'
+import { type Hero, type Command, minute, capacity, attrNames, slots, attributes, slotNames, saleValue, potionPrices, trainCost, total, type Shop, type Item } from '../supabase/functions/_shared/model'
 import { bosses, dungeonEnemy, encounter, regions } from '../supabase/functions/_shared/content'
 import { fighter } from '../supabase/functions/_shared/combat'
 import { resources } from '../supabase/functions/_shared/city'
 import { cardValue } from '../supabase/functions/_shared/engine'
 import { ItemArt, GemArt } from './Places'
+import { Comparison, ItemDetails } from './ItemDetails'
 import { art, gemNames } from './art'
 import { castImage } from './cast'
 import Avatar from './Avatar'
@@ -31,7 +32,14 @@ export function Tavern({h, now, act}: Props) {
   const trip = h.trip
   const current = trip && regions[trip.offer.region]
   return <section className="panel"><div className="section-title"><h2>{current?.name ?? 'A fogadós ajánlatai'}</h2><span>{h.thirst}/100 kalandvágy</span></div>
-    {!trip && <div className="choice-grid">{h.offers.map((o, i) => <article className="choice" key={o.region}><small>{i === 0 ? 'Rövid expedíció' : 'Hosszú expedíció'}</small><h3>{regions[o.region].name}</h3><p>{regions[o.region].task}</p><p>{o.cost} kalandvágy · {o.wait} perc pihenő</p><button className="primary" disabled={h.thirst < o.cost} onClick={() => act({type:'start', index:i})}>Elindulok</button></article>)}</div>}
+    {!trip && <div className="choice-grid">{h.offers.map((offer, i) => <article className="choice expedition-offer" key={offer.region}>
+      <img src={art('region-' + offer.region)} alt="" className="region-preview"/>
+      <small>{i === 0 ? 'Rövid expedíció' : 'Hosszú expedíció'}</small>
+      <h3>{regions[offer.region].name}</h3><p>{regions[offer.region].task}</p>
+      <p>{offer.cost} kalandvágy · {remaining(offer.wait * minute * ((h.district?.mountUntil ?? 0) > now ? .75 : 1),0)} pihenő</p>
+      <button className="primary" disabled={h.thirst < offer.cost || !!h.district?.guard} onClick={() => act({type:'start', index:i})}>Elindulok</button>
+    </article>)}</div>}
+    {h.district?.guard && <p>Az expedíció előtt fejezd be a városnegyedben vállalt őrszolgálatot.</p>}
     {trip && current && <>
       <p>{current.task} <strong>{Math.min(2,trip.clues)}/2</strong> · {trip.heroism} hősiesség</p>
       <progress aria-label="Teljesített tisztások" value={trip.step} max={10}/>
@@ -55,16 +63,23 @@ export function Dungeon({h, now, act}: Props) {
     {!h.key && <p>A kulcsot a 10. szintet elérve egy expedíció befejezéséért kapod meg.</p>}
     {h.key && foe && <div className="ledger"><img src={castImage(foe.sprite)} alt="" width="68" height="68"/><div><strong>{foe.name}</strong><small>{foe.lvl}. szint · {foe.cls} · {foe.hp} életerő</small></div><button disabled={now < h.dungeonAt} onClick={() => act({type:'dungeon'})}>{now < h.dungeonAt ? remaining(h.dungeonAt,now) : 'Kihívás'}</button></div>}
     {h.inv.length >= capacity && <p>A felszerelésjutalom a jutalomládádba kerül.</p>}
-    <ol className="floor-list">{bosses.map(([name],i) => <li className={h.floors > i ? 'cleared' : ''} key={name}>{name}<small>{h.floors > i ? 'Teljesítve' : h.key && h.floors === i ? 'Következik' : 'Zárva'}</small></li>)}</ol>
+    <ol className="dungeon-route">{bosses.map(([name,portrait],i) => <li className={h.floors > i ? 'cleared' : h.key && h.floors === i ? 'current' : ''} key={name}>
+      <img src={castImage('monsters/'+portrait+'.png')} alt="" loading="lazy" width="48" height="48"/>
+      <div><small>{i+1}. emelet · {h.floors > i ? 'Teljesítve' : h.key && h.floors === i ? 'Következik' : 'Zárva'}</small><strong>{name}</strong></div>
+    </li>)}</ol>
     <div className="ledger relic"><img src={art('epic')} width="72" height="72" alt="A Pecsétvágó rövidkard"/><div><small>A 10. emelet jutalma</small><strong>Pecsétvágó</strong><small>Epikus fegyver</small></div></div></section>
 }
-function Detail({it}: {it: Item}) {return <div><strong>{it.name}</strong><small>{rarities[it.rarity]} · {slotNames[it.slot]} · {it.atk ? it.atk + ' sebzés' : it.def + ' védelem'}{it.socket && ' · ' + gemNames[it.socket.t] + ' +' + it.socket.lv}</small></div>}
-export function Merchant({h, act, shop}: Props & {shop: Shop}) {
+function Detail({it}: {it: Item}) {return <ItemDetails item={it}/>}
+export function Merchant({h, now, act, shop}: Props & {shop: Shop}) {
   const [duration, setDuration] = useState(.125)
   return <section className="panel"><div className="section-title"><h2>{shop === 'smith' ? 'A kovács portékái' : 'A füvesbolt polcai'}</h2><button disabled={h.gold < 20} onClick={() => act({type:'reroll',shop})}>Új áru · 20 arany</button></div>
     {h.inv.length >= capacity && <p>A táskád tele van.</p>}
-    <div className="goods-grid">{h.stock[shop].map(it => { const old = h.eq[it.slot]; const diff = it.atk + it.def - (old?.atk ?? 0) - (old?.def ?? 0)
-      return <article className={'goods rarity-'+it.rarity} key={it.id}><div className="item-display"><ItemArt it={it} size={77}/></div><Detail it={it}/><small className={diff > 0 ? 'positive' : ''}>{diff > 0 ? '+' : ''}{diff} {it.slot === 'weapon' ? 'sebzés' : 'védelem'} a viselt tárgyhoz képest{old?.socket ? ' · a viselt drágakő bónusza kiesik' : ''}</small><button disabled={h.gold < it.price || h.inv.length >= capacity} onClick={() => act({type:'buy',id:it.id})}>Vétel · {it.price} arany</button></article>})}</div>
+    <div className="goods-grid">{h.stock[shop].map(it =>
+      <article className={'goods rarity-'+it.rarity} key={it.id}>
+        <div className="item-display"><ItemArt it={it} size={80}/></div>
+        <ItemDetails item={it}/><Comparison hero={h} item={it} now={now}/>
+        <button disabled={h.gold < it.price || h.inv.length >= capacity} onClick={() => act({type:'buy',id:it.id})}>Vétel · {it.price} arany</button>
+      </article>)}</div>
     {shop === 'magic' && <><h3>Bájitalok</h3><label>Hatástartam<select value={duration} onChange={e => setDuration(Number(e.target.value))}><option value={.125}>3 óra</option><option value={5}>5 nap</option><option value={30}>30 nap</option></select></label><p>+25% egy tulajdonságra. Azonos ital meghosszabbítja a hatást.</p><div className="row">{attributes.map(k => <button key={k} disabled={h.gold < potionPrices[duration]} onClick={() => act({type:'potion',attr:k,days:duration})}>{attrNames[k]} · {potionPrices[duration]} arany</button>)}</div></>}
   </section>
 }

@@ -1,4 +1,4 @@
-import { integer, seeded, type Enemy, type HeroClass, type Item, type Offer, type Random, type Shop, type Slot, type Expedition } from './model.ts'
+import { attributes, integer, mainAttr, seeded, type Enemy, type HeroClass, type Item, type Offer, type Random, type Shop, type Slot, type Expedition } from './model.ts'
 
 export const regions = [
   { name: 'Ködvám erdeje', task: 'Szerezz két hiteles vámpecsétet.', token: 'vámpecsét', foe: 'Nyugtafaló vadkan', image: 'monsters/goblin.png' },
@@ -25,15 +25,27 @@ export function offers(rng: Random): Offer[] {
   const first = integer(rng, 0, 3)
   return [{region: first, cost: 10, wait: 2}, {region: (first + integer(rng, 1, 3)) % 4, cost: 20, wait: 4}]
 }
-const gear: Record<Slot, string[]> = { weapon: ['Rézhegyű bot', 'Csorba szablya', 'Őrségi szurony'], head: ['Tintafoltos csuklya', 'Futársisak'], chest: ['Rézbőr mellény', 'Vámőri vért'], boots: ['Lápi csizma', 'Postásbakancs'], shield: ['Kocsmaajtó-pajzs', 'Pecsételt pajzs'] }
-export function item(rng: Random, level: number, slot: Slot, rarity = rng() < .18 ? 1 : 0): Item {
+const gear: Record<Slot, string[]> = {
+  weapon: ['Rézhegyű bot', 'Csorba szablya', 'Őrségi szurony'], head: ['Tintafoltos csuklya', 'Futársisak'],
+  chest: ['Rézbőr mellény', 'Vámőri vért'], boots: ['Lápi csizma', 'Postásbakancs'], shield: ['Kocsmaajtó-pajzs', 'Pecsételt pajzs'],
+  gloves: ['Futárkesztyű', 'Lemezkesztyű'], belt: ['Rézcsatos öv', 'Vámosok derékszíja'], necklace: ['A révész medálja', 'Ezüst nyaklánc'],
+  ring: ['Pecsétgyűrű', 'Zöldköves gyűrű'], charm: ['Vándor talizmánja', 'Lápi szerencsekő'],
+}
+const weapons = {str:['Csorba szablya','Őrségi szurony'],dex:['Vadászíj','Őrségi tőr'],int:['Rézhegyű bot','Tintakő pálca']}
+export function item(rng: Random, level: number, slot: Slot, rarity = rng() < .18 ? 1 : 0, cls?: HeroClass): Item {
   const power = Math.round((4 + level * 1.35) * (1 + rarity * .5))
   const id = Array.from({length: 3}, () => integer(rng, 0, 0xffffffff).toString(36)).join('-')
-  return { id, slot, name: gear[slot][integer(rng, 0, gear[slot].length - 1)], rarity, atk: slot === 'weapon' ? power : 0, def: slot === 'weapon' ? 0 : power, price: power * 5 + rarity * 10 }
+  const names = slot === 'weapon' && cls ? weapons[mainAttr[cls]] : gear[slot]
+  const name = names[integer(rng, 0, names.length - 1)]
+  const jewelry = slot === 'necklace' || slot === 'ring' || slot === 'charm'
+  const bonus = jewelry ? {attr: attributes[integer(rng, 0, attributes.length - 1)], value: Math.max(1, Math.round(power / 3))} : undefined
+  return { id, slot, name, rarity, atk: slot === 'weapon' ? power : 0, def: slot === 'weapon' || jewelry ? 0 : power, price: power * 5 + rarity * 10, ...(bonus && {bonus}) }
 }
 export function shopStock(rng: Random, level: number, shop: Shop, cls: HeroClass): Item[] {
-  const types: Slot[] = shop === 'magic' ? ['weapon', 'head', 'boots'] : ['chest', 'weapon', 'boots', cls === 'Harcos' ? 'shield' : 'head']
-  return Array.from({length: 6}, (_, i) => item(rng, level, types[i % types.length]))
+  const types: Slot[] = shop === 'magic'
+    ? ['necklace', 'ring', 'charm', 'weapon', 'head', 'boots']
+    : ['chest', 'weapon', 'boots', 'gloves', 'belt', cls === 'Harcos' ? 'shield' : 'head']
+  return types.map(slot => item(rng, level, slot, undefined, cls))
 }
 const archetypes: HeroClass[] = ['Harcos', 'Felderítő', 'Mágus']
 export function enemy(name: string, level: number, cls: HeroClass, sprite: string, power = 1): Enemy {
