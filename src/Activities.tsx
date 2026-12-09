@@ -72,15 +72,39 @@ export function Dungeon({h, now, act}: Props) {
 function Detail({it}: {it: Item}) {return <ItemDetails item={it}/>}
 export function Merchant({h, now, act, shop}: Props & {shop: Shop}) {
   const [duration, setDuration] = useState(.125)
-  return <section className="panel"><div className="section-title"><h2>{shop === 'smith' ? 'A kovács portékái' : 'A füvesbolt polcai'}</h2><button disabled={h.gold < 20} onClick={() => act({type:'reroll',shop})}>Új áru · 20 arany</button></div>
-    {h.inv.length >= capacity && <p>A táskád tele van.</p>}
-    <div className="goods-grid">{h.stock[shop].map(it =>
-      <article className={'goods rarity-'+it.rarity} key={it.id}>
-        <div className="item-display"><ItemArt it={it} size={80}/></div>
-        <ItemDetails item={it}/><Comparison hero={h} item={it} now={now}/>
-        <button disabled={h.gold < it.price || h.inv.length >= capacity} onClick={() => act({type:'buy',id:it.id})}>Vétel · {it.price} arany</button>
-      </article>)}</div>
-    {shop === 'magic' && <><h3>Bájitalok</h3><label>Hatástartam<select value={duration} onChange={e => setDuration(Number(e.target.value))}><option value={.125}>3 óra</option><option value={5}>5 nap</option><option value={30}>30 nap</option></select></label><p>+25% egy tulajdonságra. Azonos ital meghosszabbítja a hatást.</p><div className="row">{attributes.map(k => <button key={k} disabled={h.gold < potionPrices[duration]} onClick={() => act({type:'potion',attr:k,days:duration})}>{attrNames[k]} · {potionPrices[duration]} arany</button>)}</div></>}
+  const [selected,setSelected] = useState('')
+  const [positions,setPositions] = useState<Record<string,number>>({})
+  const cells: (Item | undefined)[] = Array(capacity).fill(undefined)
+  for(const item of h.inv){
+    const index=positions[item.id]
+    if(index !== undefined) cells[index]=item
+  }
+  for(const item of h.inv){
+    if(positions[item.id] === undefined) cells[cells.indexOf(undefined)]=item
+  }
+  const purchase=(id:string,index:number)=>{
+    const item=h.stock[shop].find(row=>row.id===id)
+    if(!item || cells[index] || h.gold<item.price || h.inv.length>=capacity)return
+    setPositions(previous=>({...previous,[id]:index}))
+    setSelected('')
+    act({type:'buy',id})
+  }
+  return <section className="panel merchant"><div className="section-title"><h2>{shop === 'smith' ? 'A kovács portékái' : 'A füvesbolt polcai'}</h2><button disabled={h.gold < 20} onClick={() => act({type:'reroll',shop})}>Új áru · 20 arany</button></div>
+    <p>Húzd a tárgyat egy üres helyre, vagy válaszd ki, majd koppints a helyére.</p>
+    <div className="counter"><section><h3>Táska · {h.inv.length}/{capacity}</h3><div className="bag-slots">
+      {cells.map((item,index)=><button key={index} aria-label={item?.name ?? ('Üres hely '+(index+1))}
+        onDragOver={e=>{if(!item)e.preventDefault()}} onDrop={e=>{e.preventDefault();purchase(e.dataTransfer.getData('text/plain'),index)}}
+        onClick={()=>purchase(selected,index)}>{item && <ItemArt it={item}/>}</button>)}
+    </div></section><section><h3>Kínálat</h3><div className="stock-slots">
+      {h.stock[shop].map(it=><div className="stock-cell" key={it.id}>
+        <button aria-label={'Vétel · '+it.name} aria-pressed={selected===it.id} draggable onDragStart={e=>{
+          e.dataTransfer.setData('text/plain',it.id);setSelected(it.id)
+        }} onClick={()=>setSelected(it.id)}><ItemArt it={it} size={80}/></button>
+        <div className="stock-tip"><ItemDetails item={it}/><Comparison hero={h} item={it} now={now}/><b>{it.price} arany</b>{h.gold<it.price && <small>Kevés az aranyad</small>}</div>
+      </div>)}
+      {Array.from({length:Math.max(0,6-h.stock[shop].length)},(_,i)=><span className="empty-stock" key={i}/>)}
+    </div></section></div>
+    {shop === 'magic' && <><h3>Bájitalok</h3><label>Hatástartam<select value={duration} onChange={e => setDuration(Number(e.target.value))}><option value={.125}>3 óra</option><option value={5}>5 nap</option><option value={30}>30 nap</option></select></label><div className="row">{attributes.map((k,index) => <button className="potion-slot" aria-label={attrNames[k]+" bájitala"} key={k} aria-disabled={h.gold < potionPrices[duration]} onClick={() => h.gold >= potionPrices[duration] && act({type:'potion',attr:k,days:duration})}><img width={48} height={48} src={art('gear-potion')} alt="" style={{filter:'hue-rotate('+index*60+'deg)'}}/><span className="stock-tip">{attrNames[k]} +25% · {potionPrices[duration]} arany</span></button>)}</div></>}
   </section>
 }
 export function Profile({h, now, act}: Props) {

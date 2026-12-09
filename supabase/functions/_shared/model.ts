@@ -9,7 +9,7 @@ export type Slot = typeof slots[number]
 export type Shop = 'smith' | 'magic'
 export type Look = { portrait: number; skin: number; hair: number; hairColor: number; nose: number; hat: number; eyeColor: number; eyes: number; mouth: number }
 export const defaultLook: Look = { portrait: 0, skin: 0, hair: 1, hairColor: 1, nose: 0, hat: 0, eyeColor: 0, eyes: 0, mouth: 0 }
-export const lookLimits: Look = { portrait: 14, skin: 9, hair: 5, hairColor: 6, nose: 3, hat: 3, eyeColor: 5, eyes: 3, mouth: 3 }
+export const lookLimits: Look = { portrait: 30, skin: 9, hair: 5, hairColor: 6, nose: 3, hat: 3, eyeColor: 5, eyes: 3, mouth: 3 }
 export const attrNames: Record<Attribute, string> = { str: 'Erő', dex: 'Ügyesség', int: 'Értelem', con: 'Kitartás', lck: 'Szerencse' }
 export const slotNames: Record<Slot, string> = {
   weapon: 'Fegyver', head: 'Fejfedő', chest: 'Vért', gloves: 'Kesztyű', belt: 'Öv',

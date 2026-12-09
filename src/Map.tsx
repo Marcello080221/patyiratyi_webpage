@@ -22,9 +22,22 @@ const paths = {
 export function Icon({id,size=20}:{id:keyof typeof paths;size?:number}) {
   return <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinejoin="round" strokeLinecap="round"><path d={paths[id]}/></svg>
 }
-const pins: {id:Place;x:number;y:number}[] = [{id:'tavern',x:21,y:58},{id:'arena',x:49,y:37},{id:'dungeon',x:78,y:27},{id:'smith',x:67,y:72}]
+const buildings: {id:Place; outline:string}[] = [
+  {id:'tavern',outline:'540,215 552,199 590,183 590,165 601,161 601,178 651,168 676,200 665,203 648,222 618,236 617,286 545,288'},
+  {id:'smith',outline:'617,235 668,201 720,191 720,278 689,285 618,290'},
+  {id:'dungeon',outline:'466,127 468,94 514,90 516,68 524,63 533,76 547,71 549,52 556,31 565,55 578,56 582,33 591,49 598,44 598,16 631,16 632,56 644,55 648,40 656,56 657,73 680,79 686,57 696,74 697,111 641,98 603,103 559,108 515,120'},
+  {id:'arena',outline:'289,257 319,245 346,244 370,251 369,273 347,261 322,264 299,270'},
+  {id:'magic',outline:'452,253 473,241 487,218 506,237 513,242 504,275 455,273'},
+  {id:'casino',outline:'192,217 202,204 224,201 236,216 228,230 195,231'},
+  {id:'district',outline:'305,209 317,197 317,179 323,160 329,180 330,201 344,209 339,227 305,226'},
+  {id:'mine',outline:'532,130 538,124 541,114 548,120 552,130 551,144 535,145'},
+]
 export function TownMap({open}:{open:(p:Place)=>void}) {
-  return <div className="town-map"><img src={art('town')} alt="Pecsétváros macskaköves utcái és a domb fölé magasodó vár" fetchPriority="high"/>
-    {pins.map(p=><button key={p.id} style={{left:p.x+'%',top:p.y+'%'}} className="map-pin" onClick={()=>open(p.id)}><Icon id={p.id} size={16}/>{places[p.id][0]}</button>)}
-    <span className="map-compass" aria-hidden="true">É<span>✧</span></span></div>
+  return <div className="town-map"><img src={art('town')} alt="Pecsétváros" fetchPriority="high"/>
+    <svg viewBox="0 0 720 360" className="building-map" aria-label="Városi épületek">
+      {buildings.map(({id,outline})=><polygon key={id} points={outline} tabIndex={0} role="button"
+        aria-label={places[id][0]} onClick={()=>open(id)} onKeyDown={e=>{
+          if(e.key==='Enter'||e.key===' '){e.preventDefault();open(id)}
+        }}><title>{places[id][0]}</title></polygon>)}
+    </svg></div>
 }

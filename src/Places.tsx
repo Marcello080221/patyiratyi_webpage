@@ -5,39 +5,16 @@ import { img, art, gemNames as GEM_NAME } from './art'
 type A = keyof Attrs
 const ATTR_COL: Record<A | 'all', string> = { str: '#d33', dex: '#3b3', int: '#38e', con: '#f90', lck: '#fc3', all: '#222' }
 const AHU: Record<A, string> = { str: 'Erő', dex: 'Ügyesség', int: 'Intelligencia', con: 'Kitartás', lck: 'Szerencse' }
-const RC = ['#b8b8b8', '#4caf50', '#9c27b0', '#ffb300']
 const RN = ['Közönséges', 'Ritka', 'Epikus', 'Legendás']
-const KIND: Record<string, string> = {
-  Kard: 'sword', Tőr: 'dagger', Balta: 'axe', Csatabárd: 'axe', Bot: 'staff', Varázspálca: 'staff', fegyver: 'staff',
-  Sisak: 'helm', Kalap: 'hat', Csuklya: 'hat', Páncél: 'armor', Mellvért: 'armor', Köpeny: 'armor', Csizma: 'boot', Saru: 'boot', Lábvért: 'boot',
-}
-
 export function ItemArt({ it, size = 56 }: { it: Item; size?: number }) {
-  if (it.art === 'epic') return <img src={art('epic')} width={size} height={size} alt={it.name} />
-  if (it.slot === 'shield') return <svg viewBox="0 0 64 64" width={size} height={size} role="img" aria-label={it.name}><path d="M8 11L32 5l24 6v20Q53 49 32 60 11 49 8 31z" fill="#809894" stroke="#58422e" strokeWidth="4"/><path d="M32 10v43M15 24h34" stroke="#e1bd70" strokeWidth="5"/></svg>
-  const fallback = {head: 'Sisak', chest: 'Páncél', boots: 'Csizma', weapon: 'Kard'}
-  const k = KIND[Object.keys(KIND).find(n => it.name.toLocaleLowerCase('hu').includes(n.toLocaleLowerCase('hu'))) ?? fallback[it.slot]]
-  const p = { stroke: RC[it.rarity], strokeWidth: 2.5, strokeLinejoin: 'round' as const }
-  const slot = k === 'helm' || k === 'hat' ? 'head' : k === 'armor' ? 'chest' : k === 'boot' ? 'boot' : null
-  if (slot) return (
-    <span className="iart" style={{ width: size, height: size }}>
-      <img className="pix" src={img(`armor/${slot}${it.rarity}.png`)} width={size} height={size} alt={it.name} />
-      {it.socket && <i className="sock" style={{ background: ATTR_COL[it.socket.t] }} />}
-    </span>
-  )
-  return (
-    <svg viewBox="0 0 64 64" width={size} height={size} role="img" aria-label={it.name}>
-      {k === 'sword' && <><path d="M32 3 L39 40 H25Z" fill="#dfe6ee" {...p} /><rect x="17" y="40" width="30" height="6" rx="2" fill="#a07a2a" {...p} /><rect x="29" y="46" width="6" height="14" fill="#6b4423" /></>}
-      {k === 'dagger' && <><path d="M32 14 L37 42 H27Z" fill="#dfe6ee" {...p} /><rect x="22" y="42" width="20" height="5" fill="#a07a2a" {...p} /><rect x="29" y="47" width="6" height="11" fill="#6b4423" /></>}
-      {k === 'axe' && <><rect x="29" y="6" width="6" height="54" fill="#6b4423" /><path d="M35 8 Q60 12 58 36 Q46 32 35 32Z" fill="#cfd6dd" {...p} /></>}
-      {k === 'staff' && <><rect x="29" y="14" width="6" height="48" rx="3" fill="#6b4423" /><circle cx="32" cy="12" r="9" fill={RC[it.rarity]} stroke="#2a190d" strokeWidth="2" /><circle cx="29" cy="9" r="2.5" fill="#fff" /></>}
-      {k === 'helm' && <><path d="M12 44 Q12 10 32 10 Q52 10 52 44Z" fill="#9aa3ad" {...p} /><rect x="14" y="34" width="36" height="8" fill="#555" /><rect x="30" y="10" width="4" height="26" fill="#6b747d" /></>}
-      {k === 'hat' && <><path d="M32 4 L50 46 H14Z" fill="#4a3a8a" {...p} /><ellipse cx="32" cy="48" rx="26" ry="6" fill="#2f2560" {...p} /></>}
-      {k === 'armor' && <><path d="M12 16 L24 8 H40 L52 16 L47 58 H17Z" fill="#8a949f" {...p} /><path d="M24 8 Q32 20 40 8" fill="none" stroke="#333" strokeWidth="2" /><rect x="28" y="26" width="8" height="26" fill={RC[it.rarity]} opacity=".7" /></>}
-      {k === 'boot' && <path d="M20 6 H38 V34 L56 42 V56 H18 Z" fill="#7a5230" {...p} />}
-      {it.socket && <circle cx="52" cy="12" r="6.5" fill={ATTR_COL[it.socket.t]} stroke="#fff" strokeWidth="1.8" />}
-    </svg>
-  )
+  const weapons = [/íj/i, /bot|pálca/i, /tőr/i]
+  const variants = ['bow', 'staff', 'dagger']
+  const weapon = variants[weapons.findIndex(pattern => pattern.test(it.name))] ?? 'sword'
+  const icon = it.slot === 'weapon' ? weapon : it.slot
+  return <span className="iart" style={{width:size,height:size}}>
+    <img src={art(it.art === 'epic' ? 'epic' : 'gear-'+icon)} width={size} height={size} alt={it.name}/>
+    {it.socket && <i className="sock" style={{background:ATTR_COL[it.socket.t]}}/>}
+  </span>
 }
 
 export function GemArt({ t, size = 44 }: { t: A | 'all'; size?: number }) {
