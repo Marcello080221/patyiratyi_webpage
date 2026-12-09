@@ -2,6 +2,8 @@ import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 
 async function openPlace(page: Page, name: string) {
+  const back=page.getByRole('button',{name:'← Várostérkép'})
+  if(await back.isVisible())await back.click()
   const menu=page.getByRole('button',{name:'Helyszínek menü'})
   if(await menu.isVisible())await menu.click()
   await page.getByRole('navigation',{name:'Helyszínek'}).getByRole('button',{name,exact:true}).click()

@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { art } from './art'
 
 import { places, type Place } from './geography'
@@ -23,21 +24,25 @@ export function Icon({id,size=20}:{id:keyof typeof paths;size?:number}) {
   return <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinejoin="round" strokeLinecap="round"><path d={paths[id]}/></svg>
 }
 const buildings: {id:Place; outline:string}[] = [
-  {id:'tavern',outline:'540,215 552,199 590,183 590,165 601,161 601,178 651,168 676,200 665,203 648,222 618,236 617,286 545,288'},
-  {id:'smith',outline:'617,235 668,201 720,191 720,278 689,285 618,290'},
-  {id:'dungeon',outline:'466,127 468,94 514,90 516,68 524,63 533,76 547,71 549,52 556,31 565,55 578,56 582,33 591,49 598,44 598,16 631,16 632,56 644,55 648,40 656,56 657,73 680,79 686,57 696,74 697,111 641,98 603,103 559,108 515,120'},
-  {id:'arena',outline:'289,257 319,245 346,244 370,251 369,273 347,261 322,264 299,270'},
-  {id:'magic',outline:'452,253 473,241 487,218 506,237 513,242 504,275 455,273'},
-  {id:'casino',outline:'192,217 202,204 224,201 236,216 228,230 195,231'},
-  {id:'district',outline:'305,209 317,197 317,179 323,160 329,180 330,201 344,209 339,227 305,226'},
-  {id:'mine',outline:'532,130 538,124 541,114 548,120 552,130 551,144 535,145'},
+  {id:'tavern',outline:'327,177 356,125 402,130 416,91 457,82 536,117 523,138 532,169 526,195 419,216 338,196'},
+  {id:'smith',outline:'975,91 1002,72 1005,43 1024,44 1023,76 1073,62 1112,90 1102,119 987,125'},
+  {id:'dungeon',outline:'247,37 275,22 302,5 326,19 344,36 372,33 372,74 248,68'},
+  {id:'arena',outline:'761,203 779,184 819,175 887,172 928,184 948,204 946,242 913,260 865,276 824,269 768,249'},
+  {id:'magic',outline:'193,196 214,168 228,132 245,170 266,196 254,209 254,266 203,267 199,204'},
+  {id:'casino',outline:'1055,165 1088,129 1134,135 1178,88 1205,112 1234,121 1245,165 1234,177 1234,239 1170,253 1067,238'},
+  {id:'district',outline:'619,50 666,36 685,9 700,22 715,2 747,5 756,23 770,12 784,38 823,46 821,63 623,66'},
+  {id:'mine',outline:'33,99 64,68 108,58 148,80 156,125 132,151 68,160 40,143'},
 ]
 export function TownMap({open}:{open:(p:Place)=>void}) {
-  return <div className="town-map"><img src={art('town')} alt="Pecsétváros" fetchPriority="high"/>
-    <svg viewBox="0 0 720 360" className="building-map" aria-label="Városi épületek">
+  const seasons = ['winter','spring','summer','autumn'] as const
+  const labels = ['Tél','Tavasz','Nyár','Ősz']
+  const [season,setSeason] = useState(()=>Math.floor(((new Date().getMonth()+1)%12)/3))
+  return <section><div className="season-tabs" aria-label="Évszak">{labels.map((label,i)=><button key={label} aria-pressed={i===season} onClick={()=>setSeason(i)}>{label}</button>)}</div>
+    <div className="map-pan"><div className={'town-map seasonal '+seasons[season]}><img src={art('town-'+seasons[season])} alt={'Pecsétváros · '+labels[season]} fetchPriority="high"/>
+    <svg viewBox="0 0 1254 310" className="building-map" aria-label="Városi épületek">
       {buildings.map(({id,outline})=><polygon key={id} points={outline} tabIndex={0} role="button"
         aria-label={places[id][0]} onClick={()=>open(id)} onKeyDown={e=>{
           if(e.key==='Enter'||e.key===' '){e.preventDefault();open(id)}
         }}><title>{places[id][0]}</title></polygon>)}
-    </svg></div>
+    </svg><div className="weather" aria-hidden="true">{Array.from({length:28},(_,i)=><i key={i} style={{left:(i*37%100)+'%',animationDelay:-(i*1.73)+'s',animationDuration:(5+i%6)+'s'}}/>)}</div></div></div></section>
 }

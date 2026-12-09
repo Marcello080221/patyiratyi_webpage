@@ -74,7 +74,7 @@ function GameSession({saveKey,leave,local,session,recovery,onRecovered}:{saveKey
   const resource=(id:'coin'|'thirst'|'mushroom',value:number|string,label:string)=><span className={'resource '+id} title={label} aria-label={label+' '+value}><Icon id={id} size={16}/>{value}</span>
   const pageTitle=place==='town'?'Várostérkép':places[place][0]
   const sceneArt=place==='tavern'&&h?.trip?'region-'+h.trip.offer.region:places[place][1]
-  return <div className="world">
+  return <div className={place==="town" ? "world" : "world room room-"+place}>
     <header className="mast"><button className="mobile-menu" aria-label="Helyszínek menü" aria-expanded={mobileNav} onClick={()=>setMobileNav(!mobileNav)}><Icon id="menu"/></button>
       <button className="wordmark" onClick={()=>open('town')}><span><Icon id="seal" size={29}/></span>Pecsétváros</button>
       <div className="mast-right">{h && <div className="resources">{resource('coin',h.gold,'Arany')}{resource('mushroom',h.mushrooms,'Gomba')}{resource('thirst',h.thirst,'Kalandvágy')}</div>}
@@ -86,7 +86,7 @@ function GameSession({saveKey,leave,local,session,recovery,onRecovered}:{saveKey
         {routes.map(p=><button key={p} className={'nav-link '+(p===place?'selected':'')} aria-current={p===place?'page':undefined} onClick={()=>open(p)}><Icon id={p}/><span>{places[p][0]}</span></button>)}
         <div className="rail-bottom"><button onClick={()=>setCredits(true)}>Alkotók és források</button></div>
       </nav>
-      <main className="workspace"><div className="page-title"><div><div className="crumb">Pecsétváros <span> / </span> {place==='town'?'Áttekintés':places[place][0]}</div><h1>{pageTitle}</h1></div>{!h&&<button className="mobile-start" onClick={()=>setShowCreate(true)}>{writable?'Új hős':'Belépés'}</button>}<div className="title-seal" aria-hidden="true"><Icon id={place} size={32}/></div></div>
+      <main className="workspace" style={place==="town"?undefined:{backgroundImage:"linear-gradient(0deg,#101918b5,transparent 90%),url("+art(sceneArt)+")"}}>{place!=="town" && <button className="room-back" onClick={()=>open("town")}>← Várostérkép</button>}<div className="page-title"><div><div className="crumb">Pecsétváros <span> / </span> {place==='town'?'Áttekintés':places[place][0]}</div><h1>{pageTitle}</h1></div>{!h&&<button className="mobile-start" onClick={()=>setShowCreate(true)}>{writable?'Új hős':'Belépés'}</button>}<div className="title-seal" aria-hidden="true"><Icon id={place} size={32}/></div></div>
         {error && <div className="notice error" role="alert">{error} {writable&&<button onClick={()=>void sync()}>Frissítés</button>}</div>}
         <div className={'columns '+(place==='town'?'home':'')}><div className="main-column">
         {place==='town'?<TownMap open={open}/>
