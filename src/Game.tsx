@@ -3,7 +3,7 @@ import type { Session } from '@supabase/supabase-js'
 import { dayKey, xpNeeded, type Command, type Snapshot, type Replay } from '../supabase/functions/_shared/model'
 import { importHero } from '../supabase/functions/_shared/hero'
 import { seeded } from '../supabase/functions/_shared/model'
-import { cloud, exchange, Changed, legacyKey, previewKey } from './session'
+import { cloud, actionId, exchange, Changed, legacyKey, previewKey } from './session'
 import { art } from './art'
 import { castImage } from './cast'
 import Avatar, { Creator } from './Avatar'
@@ -24,10 +24,10 @@ function Modal({title,close,children}:{title:string;close:()=>void;children:Reac
 function legacyPreview() {
   try {const raw=localStorage.getItem(legacyKey); if(!raw) return null; const source=JSON.parse(raw); return {source,hero:importHero(source,Date.now(),seeded(1))}} catch { return null }
 }
-function GameSession({local,session,recovery,onRecovered}:{local:boolean;session:Session|null;recovery:boolean;onRecovered:()=>void}) {
+function GameSession({saveKey,leave,local,session,recovery,onRecovered}:{saveKey:string;leave:()=>void;local:boolean;session:Session|null;recovery:boolean;onRecovered:()=>void}) {
   const [snapshot,setSnapshot]=useState<Snapshot|null>(null)
   const [place,setPlace]=useState<Place>('town')
-  const [showCreate,setShowCreate]=useState(false)
+  const [showCreate,setShowCreate]=useState(!local && !session)
   const [mobileNav,setMobileNav]=useState(false)
   const [busy,setBusy]=useState(false)
   const [error,setError]=useState('')
@@ -45,27 +45,27 @@ function GameSession({local,session,recovery,onRecovered}:{local:boolean;session
   },[])
   const sync=useCallback(async()=>{
     if(!writable || pending.current) return
-    try {const next=await exchange(local,{read:true}); accept(next); setError('')}
+    try {const next=await exchange(local,{read:true},saveKey); accept(next); setError('')}
     catch(e){setError(e instanceof Error?e.message:'A mentés nem érhető el.')}
-  },[local,writable,accept])
+  },[saveKey,local,writable,accept])
   useEffect(()=>{
     let active=true
-    if(writable) exchange(local,{read:true}).then(s=>{if(active)accept(s)}).catch(e=>{if(active)setError(e.message)})
+    if(writable) exchange(local,{read:true},saveKey).then(s=>{if(active)accept(s)}).catch(e=>{if(active)setError(e.message)})
     let lastDay = dayKey(Date.now()+offset.current)
     const timer=setInterval(()=>{const time = Date.now()+offset.current; setNow(time); const nextDay=dayKey(time); if(nextDay!==lastDay){lastDay=nextDay; void sync()}},1000)
     const poll=setInterval(()=>{if(!document.hidden)void sync()},60000)
-    const storage=(e:StorageEvent)=>{if(e.key===previewKey && local)void sync()}
+    const storage=(e:StorageEvent)=>{if(e.key===saveKey && local)void sync()}
     window.addEventListener('focus',sync);window.addEventListener('storage',storage)
     const fs=()=>setFullscreen(!!document.fullscreenElement)
     document.addEventListener('fullscreenchange',fs)
     return ()=>{active=false;clearInterval(timer);clearInterval(poll);window.removeEventListener('focus',sync);window.removeEventListener('storage',storage);document.removeEventListener('fullscreenchange',fs)}
-  },[local,writable,sync,accept])
+  },[saveKey,local,writable,sync,accept])
   const h=snapshot?.hero
   async function act(command:Command) {
     if(pending.current || !snapshot) return
     pending.current=true;setBusy(true);setError('')
-    try {const next=await exchange(local,{version:snapshot.version,id:crypto.randomUUID(),command});accept(next);if(next.replay)setReplay(next.replay);if(command.type==='create'||command.type==='import')setShowCreate(false)}
-    catch(e){if(e instanceof Changed)accept(e.snapshot);setError(e instanceof Error?e.message:'A művelet nem sikerült.');if(!(e instanceof Changed)){try {accept(await exchange(local,{read:true}))}catch{/* Keep the last confirmed state visible. */}}}
+    try {const next=await exchange(local,{version:snapshot.version,id:actionId(),command},saveKey);accept(next);if(next.replay)setReplay(next.replay);if(command.type==='create'||command.type==='import')setShowCreate(false)}
+    catch(e){if(e instanceof Changed)accept(e.snapshot);setError(e instanceof Error?e.message:'A művelet nem sikerült.');if(!(e instanceof Changed)){try {accept(await exchange(local,{read:true},saveKey))}catch{/* Keep the last confirmed state visible. */}}}
     finally{pending.current=false;setBusy(false)}
   }
   function open(p:Place) {setMobileNav(false);setPlace(p);if(p==='profile'&&!h)setShowCreate(true);window.scrollTo({top:0,behavior:'instant'})}
@@ -78,13 +78,13 @@ function GameSession({local,session,recovery,onRecovered}:{local:boolean;session
     <header className="mast"><button className="mobile-menu" aria-label="Helyszínek menü" aria-expanded={mobileNav} onClick={()=>setMobileNav(!mobileNav)}><Icon id="menu"/></button>
       <button className="wordmark" onClick={()=>open('town')}><span><Icon id="seal" size={29}/></span>Pecsétváros</button>
       <div className="mast-right">{h && <div className="resources">{resource('coin',h.gold,'Arany')}{resource('mushroom',h.mushrooms,'Gomba')}{resource('thirst',h.thirst,'Kalandvágy')}</div>}
-      <span className="save-label">{local?'Helyi mentés':session?'Fiókos mentés':'Vendég'}</span>
+      <button disabled={busy} onClick={leave}>Kilépés</button><span className="save-label">{local?'Helyi mentés':session?'Fiókos mentés':'Vendég'}</span>
       {document.fullscreenEnabled && <button className="icon-btn" onClick={toggleFullscreen} title={fullscreen?'Kilépés a teljes képernyőből':'Teljes képernyő'} aria-label={fullscreen?'Kilépés a teljes képernyőből':'Teljes képernyő'}><Icon id="expand"/></button>}</div>
     </header>
     <div className="world-body">
       <nav className={'rail '+(mobileNav?'rail-open':'')} aria-label="Helyszínek"><div className="rail-caption">Városi kalauz</div>
         {routes.map(p=><button key={p} className={'nav-link '+(p===place?'selected':'')} aria-current={p===place?'page':undefined} onClick={()=>open(p)}><Icon id={p}/><span>{places[p][0]}</span></button>)}
-        <div className="rail-bottom"><button onClick={()=>setCredits(true)}>Alkotók és források</button>{session&&<button onClick={()=>void cloud?.auth.signOut().then(({error})=>{if(error)setError(error.message)})}>Kijelentkezés</button>}</div>
+        <div className="rail-bottom"><button onClick={()=>setCredits(true)}>Alkotók és források</button></div>
       </nav>
       <main className="workspace"><div className="page-title"><div><div className="crumb">Pecsétváros <span> / </span> {place==='town'?'Áttekintés':places[place][0]}</div><h1>{pageTitle}</h1></div>{!h&&<button className="mobile-start" onClick={()=>setShowCreate(true)}>{writable?'Új hős':'Belépés'}</button>}<div className="title-seal" aria-hidden="true"><Icon id={place} size={32}/></div></div>
         {error && <div className="notice error" role="alert">{error} {writable&&<button onClick={()=>void sync()}>Frissítés</button>}</div>}
@@ -112,5 +112,27 @@ export default function Game() {
   const [session,setSession]=useState<Session|null>(null)
   const [recovery,setRecovery]=useState(false)
   useEffect(()=>{if(!cloud)return; const {data}=cloud.auth.onAuthStateChange((event,next)=>{setSession(next);if(event==='PASSWORD_RECOVERY')setRecovery(true)});return ()=>data.subscription.unsubscribe()},[])
-  return <GameSession key={session?.user.id??'visitor'} session={session} local={!cloud} recovery={recovery} onRecovered={()=>setRecovery(false)}/>
+  const [profile,setProfile]=useState('')
+  const [message,setMessage]=useState('')
+  async function leave(){
+    if(profile==='cloud' && cloud){
+      const {error}=await cloud.auth.signOut({scope:'local'})
+      if(error){setMessage(error.message);return}
+    }
+    setProfile('')
+  }
+  if(!profile && !recovery){
+    const saves=Object.keys(localStorage).filter(k=>k===previewKey || k.startsWith(previewKey+':'))
+    return <main className="profile-lobby"><section><h1>Pecsétváros</h1><h2>Válassz profilt</h2>
+      {saves.map(key=>{
+        try {const hero=JSON.parse(localStorage.getItem(key)!).hero
+          return <button key={key} onClick={()=>setProfile(key)}><Avatar look={hero.look} size={48}/>{hero.name} · {hero.lvl}. szint</button>
+        } catch {return null}
+      })}
+      <button onClick={()=>setProfile(previewKey+':'+actionId())}>Új helyi profil</button>
+      {cloud && <button onClick={()=>setProfile('cloud')}>{session?.user.email??'Fiókos bejelentkezés'}</button>}
+      <small>A helyi profilok ebben a böngészőben érhetők el.</small></section></main>
+  }
+  return <>{message && <p role="alert">{message}</p>}<GameSession key={profile+(session?.user.id??'')} saveKey={profile} leave={()=>void leave()} session={profile==='cloud'||recovery?session:null} local={profile!=='cloud'&&!recovery} recovery={recovery} onRecovered={()=>{setRecovery(false);setProfile('cloud')}}/></>
 }
+

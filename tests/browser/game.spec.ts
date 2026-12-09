@@ -10,7 +10,9 @@ test('teljes ablakos térkép, karakteralkotás és mentett expedíció félidő
   const failures:string[]=[]
   page.on('pageerror',err=>failures.push(err.message))
   page.on('response',res=>{if(res.status()>=400)failures.push(res.status()+' '+res.url())})
+  await page.addInitScript(()=>Object.defineProperty(Crypto.prototype,'randomUUID',{value:undefined,configurable:true}))
   await page.goto('/')
+  await page.getByRole('button',{name:'Új helyi profil'}).click()
   await expect(page.getByRole('heading',{name:'Várostérkép'})).toBeVisible()
   await expect(page.locator('.town-map>img')).toBeVisible()
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(await page.evaluate(()=>innerWidth))
@@ -35,10 +37,12 @@ test('teljes ablakos térkép, karakteralkotás és mentett expedíció félidő
   await page.getByRole('button',{name:'Elindulok'}).first().click()
   await page.locator('.decision').first().click()
   await page.reload()
+  await page.getByRole('button',{name:/Pecsét Kata/}).click()
   await openPlace(page,'Fogadó')
   await expect(page.getByRole('heading',{name:/2\. tisztás/})).toBeVisible()
   const second=await context.newPage()
   await second.goto('/Game')
+  await second.getByRole('button',{name:/Pecsét Kata/}).click()
   await openPlace(second,'Fogadó')
   await expect(second.getByRole('heading',{name:/2\. tisztás/})).toBeVisible()
   await second.close()
@@ -51,3 +55,4 @@ test('teljes ablakos térkép, karakteralkotás és mentett expedíció félidő
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(await page.evaluate(()=>innerWidth))
   expect(failures).toEqual([])
 })
+

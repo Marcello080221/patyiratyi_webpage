@@ -58,8 +58,11 @@ export function Creator({ onCreate, busy }: { onCreate: (name: string, cls: Hero
   const step = (k: keyof Look, n: number, d: number) => setLook({ ...look, [k]: (look[k] + d + n) % n })
   return (
     <div className="creator">
-      <h2>Új kalandor</h2>
+      <h2>Karakteralkotás</h2>
       <div className="creator-id"><Avatar look={look} size={112} /><label>A hős neve<input placeholder="Karaktered neve" value={name} maxLength={32} onChange={e => setName(e.target.value)} /></label></div>
+            <div className="appearance-bar"><button aria-label="Előző megjelenés" onClick={()=>setLook({...look,portrait:15+(look.portrait-15+15+16)%16})}>‹</button>
+        <strong>Megjelenés</strong><button aria-label="Következő megjelenés" onClick={()=>setLook({...look,portrait:15+(Math.max(14,look.portrait)-14)%16})}>›</button>
+        <button onClick={()=>setLook({...look,portrait:15+Math.floor(Math.random()*16),hat:Math.floor(Math.random()*4)})}>Véletlen külső</button></div>
       <div className="hero-gallery" aria-label="Hősportrék">{Array.from({length:16}, (_,i)=>i+15).map(id=>
         <button key={id} aria-label={'Portré '+(id-14)} aria-pressed={look.portrait===id} onClick={()=>setLook({...look,portrait:id})}><img src={art('hero-'+id)} alt=""/></button>)}</div>
       {look.portrait>=15 && <fieldset className="ornaments"><legend>Köpenydísz</legend>{ornaments.map((item,index)=>
@@ -73,7 +76,7 @@ export function Creator({ onCreate, busy }: { onCreate: (name: string, cls: Hero
           <button onClick={() => step(k, n, 1)} aria-label={`${label} következő`}>▶</button>
         </div>
       ))}</details>
-      <div className="row">
+      <h3>Kaszt</h3><div className="class-picker">
         {classes.map(c => (
           <button key={c} aria-pressed={cls === c} className={cls === c ? 'on' : ''} onClick={() => setCls(c)}>{c}</button>
         ))}
@@ -83,3 +86,4 @@ export function Creator({ onCreate, busy }: { onCreate: (name: string, cls: Hero
     </div>
   )
 }
+

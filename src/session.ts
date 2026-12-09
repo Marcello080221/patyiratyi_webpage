@@ -13,7 +13,7 @@ export class Changed extends Error {
   snapshot: Snapshot
   constructor(message: string, snapshot: Snapshot) { super(message); this.snapshot = snapshot }
 }
-export async function exchange(local: boolean, body: RequestBody): Promise<Snapshot> {
+export async function exchange(local: boolean, body: RequestBody, saveKey = previewKey): Promise<Snapshot> {
   if (!local) {
     if (!cloud) throw new Error('A fiókos játékhoz állítsd be a Supabase-projektet.')
     const { data: {session}, error } = await cloud.auth.getSession()
@@ -27,15 +27,23 @@ export async function exchange(local: boolean, body: RequestBody): Promise<Snaps
     return data
   }
   const execute = (): Snapshot => {
-    const raw = localStorage.getItem(previewKey)
+    const raw = localStorage.getItem(saveKey)
     const old = raw ? JSON.parse(raw) as {hero: Hero; version: number; id: string} : null
     const now = Date.now()
     const state = {hero: old ? publicHero(refreshDay(old.hero, now)) : null, version: old?.version ?? 0, serverTime: now}
     if ('read' in body || old?.id === body.id) return state
     if (body.version !== state.version) throw new Changed('A helyi mentés egy másik ablakban változott.', state)
     const result = applyCommand(old?.hero ?? null, body.command, now, seeded(crypto.getRandomValues(new Uint32Array(1))[0]))
-    localStorage.setItem(previewKey, JSON.stringify({hero: result.hero, version: state.version + 1, id: body.id}))
+    localStorage.setItem(saveKey, JSON.stringify({hero: result.hero, version: state.version + 1, id: body.id}))
     return {hero: publicHero(result.hero), version: state.version + 1, serverTime: now, replay: result.replay}
   }
-  return navigator.locks ? navigator.locks.request(previewKey, execute) : execute()
+  return navigator.locks ? navigator.locks.request(saveKey, execute) : execute()
+}
+
+export function actionId() {
+  const bytes = crypto.getRandomValues(new Uint8Array(16))
+  bytes[6] = (bytes[6] & 15) | 64
+  bytes[8] = (bytes[8] & 63) | 128
+  const hex = Array.from(bytes, b => b.toString(16).padStart(2,'0')).join('')
+  return [hex.slice(0,8),hex.slice(8,12),hex.slice(12,16),hex.slice(16,20),hex.slice(20)].join('-')
 }
