@@ -1,0 +1,8 @@
+Pecsétváros · Felszerelések
+
+Az epic.webp pecsétkard a projekthez készült ImageGen-illusztráció.
+A készítés leírása a projekt docs/illustrations.md fájljában olvasható.
+
+A további felszerelésképek a public/art/gear-*.webp készletből származnak.
+A régebbi pixelgrafikák a public/img alatt találhatók. Ezekhez a projektben
+nincs külön feltüntetett szerző vagy továbbfelhasználási licenc.

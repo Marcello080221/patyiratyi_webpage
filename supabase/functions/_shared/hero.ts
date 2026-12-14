@@ -1,6 +1,6 @@
 import { attributes, classes, dayKey, defaultLook, lookLimits, integer, mainAttr, requireRule, seeded, slots, type Hero, type HeroClass, type Look, type Item, type Gem, type Random, type Slot, type Attribute, type Attrs } from './model.ts'
 import { item, offers, rivals, shopStock } from './content.ts'
-import { district } from './city.ts'
+import { district, resources } from './city.ts'
 
 function rec(value: unknown): Record<string, unknown> {
   requireRule(value && typeof value === 'object' && !Array.isArray(value), 'A mentés formátuma hibás.')
@@ -67,13 +67,20 @@ export function importHero(value: unknown, now: number, rng: Random) {
   h.buffs = list(old.buffs ?? [], v => { const b = rec(v); return { a: attribute(b.a), until: num(b.until, 0, Number.MAX_SAFE_INTEGER) } }).filter(b => b.until > now)
   h.stock = {smith: shopStock(rng, h.lvl, 'smith', cls), magic: shopStock(rng, h.lvl, 'magic', cls)}
   h.rivals = rivals(rng, h.lvl)
+  h.imported = true
   h.note = 'A béta hősöd és a felszerelése megérkezett.'
   return h
 }
 export function refreshDay(h: Hero, now: number) {
-  district(h,now)
+  const d=district(h,now)
+  if(d.construction && d.construction.until<=now){
+    Object.assign(d.fortress,resources(d,d.construction.until))
+    d.fortress[d.construction.building]++
+    delete d.construction
+  }
   const day = dayKey(now)
   if (h.day !== day) {
+    delete h.board
     const rng = seeded(h.seed + Number(day.replaceAll('-', '')))
     h.day = day; h.thirst = 100; h.beers = 0; h.arenaWins = 0
     h.stock = {smith: shopStock(rng, h.lvl, 'smith', h.cls), magic: shopStock(rng, h.lvl, 'magic', h.cls)}

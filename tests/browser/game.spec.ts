@@ -1,3 +1,4 @@
+import { regionScene, regionScenes } from '../../src/sceneAssets'
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 
@@ -56,5 +57,294 @@ test('teljes ablakos térkép, karakteralkotás és mentett expedíció félidő
   await page.getByRole('button',{name:'Tovább',exact:true}).click()
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(await page.evaluate(()=>innerWidth))
   expect(failures).toEqual([])
+})
+
+
+test('négy évszak épületei, régióképek és kreditek az elkészült buildben', async ({page}, info) => {
+  const mobile = info.project.name === 'mobil'
+  if (mobile) await page.setViewportSize({width:360,height:800})
+  await page.emulateMedia({reducedMotion:'reduce'})
+  const failures: string[] = []
+  page.on('console', message => {if (message.type() === 'error') failures.push(message.text())})
+  page.on('pageerror', error => failures.push(error.message))
+  page.on('response', response => {if (response.status() >= 400) failures.push(response.url())})
+  await page.goto('/')
+  await page.getByRole('button',{name:'Új helyi profil'}).click()
+  const directory = page.getByRole('navigation',{name:'Épületek listája'})
+  const names = await directory.getByRole('button').allTextContents()
+  expect(names).toHaveLength(8)
+  for (const season of ['Tél','Tavasz','Nyár','Ősz']) {
+    for (const name of names) {
+      await page.getByRole('button',{name:season,exact:true}).click()
+      await expect.poll(() => page.locator('.town-map>img').evaluate(el => (el as HTMLImageElement).naturalWidth)).toBeGreaterThan(0)
+      const hotspot = page.locator('.building-map').getByRole('button',{name,exact:true})
+      if (mobile) await hotspot.tap()
+      else {await hotspot.focus(); await page.keyboard.press('Enter')}
+      await expect(page.getByRole('heading',{name,exact:true,level:1})).toBeVisible()
+      await page.getByRole('button',{name:'← Várostérkép'}).click()
+    }
+  }
+  await expect(page.locator('.weather')).toBeHidden()
+  if (mobile) await expect(page.locator('.pan-hint')).toBeVisible()
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(await page.evaluate(()=>innerWidth))
+  await page.screenshot({path:info.outputPath('terkep.png'),fullPage:true})
+  await directory.getByRole('button',{name:'Bánya'}).click()
+  await expect(page.getByRole('heading',{name:'Bánya',level:1})).toBeVisible()
+  await page.getByRole('button',{name:'← Várostérkép'}).click()
+  if (mobile) await page.getByRole('button',{name:'Helyszínek menü'}).click()
+  await page.getByRole('button',{name:'Alkotók és források'}).click()
+  const links = page.getByRole('dialog').getByRole('link')
+  await expect(links).toHaveCount(2)
+  for (const link of await links.all()) {
+    const response = await page.request.get((await link.getAttribute('href'))!)
+    expect(response.ok()).toBe(true)
+    expect(response.headers()['content-type']).toContain('text/plain')
+    expect(await response.text()).toContain('Pecsétváros')
+  }
+  for (const [index,scene] of regionScenes.entries()) {
+    expect(await page.evaluate(async src=>{
+      const image=new Image()
+      image.src=src
+      await image.decode()
+      return image.naturalWidth
+    },regionScene(index))).toBe(960)
+    const response = await page.request.get('/art/' + scene + '.webp')
+    expect(response.ok()).toBe(true)
+    expect((await response.body()).toString('ascii', 8, 12)).toBe('WEBP')
+  }
+  expect(failures).toEqual([])
+})
+
+test('gyakorlópárbaj és egyszeri arénaelszámolás',async({page},info)=>{
+  await page.goto('/')
+  await page.getByRole('button',{name:'Új helyi profil'}).click()
+  await page.getByRole('button',{name:'Hős létrehozása'}).click()
+  await page.getByLabel('A hős neve').fill('Pajzs Kata')
+  await page.getByRole('button',{name:'Kaland indítása'}).click()
+  await expect(page.getByRole('heading',{name:'Pajzs Kata'})).toBeVisible()
+  await openPlace(page,'Aréna')
+  const saved=()=>page.evaluate(()=>JSON.stringify(localStorage))
+  const initial=await saved()
+  await page.getByRole('button',{name:'Gyakorlópárbaj'}).dblclick()
+  const dialog=page.getByRole('dialog')
+  const button=(name:string)=>dialog.getByRole('button',{name,exact:true})
+  await button('Szünet').click()
+  await button('Következő esemény').click()
+  await button('Következő esemény').click()
+  await expect(dialog.locator('.combat-result p')).toContainText('Blokk')
+  await page.screenshot({path:info.outputPath('parviadal.png')})
+  await button('4×').click()
+  await button('Folytatás').click()
+  await button('Átugrás').click()
+  await button('Napló').click()
+  await expect(dialog.locator('li').last()).toContainText('Kritikus')
+  await button('Újranézés').click()
+  await button('Bezárás').click()
+  expect(await saved()).toBe(initial)
+  const challenge=page.locator('.room-arena .ledger button').first()
+  await challenge.dblclick()
+  await expect(dialog).toBeVisible()
+  const awarded=await saved()
+  expect(awarded).not.toBe(initial)
+  await button('2×').click()
+  await button('Átugrás').click()
+  await button('Újranézés').click()
+  await button('Bezárás').click()
+  expect(await saved()).toBe(awarded)
+  await page.reload()
+  await page.getByRole('button',{name:/Pajzs Kata/}).click()
+  await openPlace(page,'Aréna')
+  await page.getByRole('button',{name:'Legutóbbi arénaharc újranézése'}).click()
+  await expect(button('2×')).toHaveAttribute('aria-pressed','true')
+  await button('Átugrás').click()
+  await button('Bezárás').click()
+  expect(await saved()).toBe(awarded)
+})
+
+test('azonos végállapot minden sebességen és átugráskor',async({page},info)=>{
+  test.setTimeout(60000)
+  if(info.project.name==='mobil')await page.emulateMedia({reducedMotion:'reduce'})
+  await page.goto('/')
+  await page.getByRole('button',{name:'Új helyi profil'}).click()
+  await page.getByRole('button',{name:'Hős létrehozása'}).click()
+  await page.getByLabel('A hős neve').fill('Pecsét Pál')
+  await page.getByRole('button',{name:'Kaland indítása'}).click()
+  await expect(page.getByRole('heading',{name:'Pecsét Pál'})).toBeVisible()
+  await openPlace(page,'Aréna')
+  await page.getByRole('button',{name:'Gyakorlópárbaj'}).click()
+  const dialog=page.getByRole('dialog'), button=(name:string)=>dialog.getByRole('button',{name,exact:true})
+  await button('Átugrás').click()
+  const hp=await dialog.locator('.duel-hud small').allTextContents()
+  const result=await dialog.locator('.combat-result').innerText()
+  for(const speed of [4,2,1]){
+    await button('Újranézés').click()
+    await button(speed+'×').click()
+    await expect(button('Tovább')).toBeVisible({timeout:18000})
+    expect(await dialog.locator('.duel-hud small').allTextContents()).toEqual(hp)
+    expect(await dialog.locator('.combat-result').innerText()).toBe(result)
+  }
+})
+
+test('teljes két szakaszos út, teli táska és újratöltött pihenő',async({page},info)=>{
+  const {applyCommand}=await import('../../supabase/functions/_shared/engine')
+  const {defaultLook,seeded,capacity}=await import('../../supabase/functions/_shared/model')
+  const now=new Date('2026-12-02T11:00:00Z')
+  await page.clock.install({time:now})
+  const hero=applyCommand(null,{type:'create',cls:'Mágus',name:'Rév Kata',look:defaultLook},+now,seeded(3)).hero
+  hero.attrs.int=350
+  hero.inv=Array.from({length:capacity},(_,i)=>({...hero.eq.weapon!,id:'teszt-'+i}))
+  await page.goto('/')
+  await page.evaluate(h=>localStorage.setItem('pecsetvaros-preview-v1',JSON.stringify({hero:h,version:1,id:'fixture'})),hero)
+  async function enter(){
+    await page.reload()
+    await page.getByRole('button',{name:/Rév Kata/}).click()
+    await openPlace(page,'Fogadó')
+  }
+  await enter()
+  await page.getByRole('button',{name:'Elindulok'}).first().click()
+  const route=page.locator('.trip-route [aria-current=step]')
+  const first=await route.innerText()
+  for(let leg=0;leg<2;leg++){
+    if(leg===1)expect(await route.innerText()).not.toBe(first)
+    for(let i=0;i<5;i++)await page.locator('.decision').filter({hasText:'Nyom ·'}).click()
+    await page.getByRole('button',{name:'Megküzdök vele'}).click()
+    await page.getByRole('button',{name:'Átugrás'}).click()
+    await page.getByRole('button',{name:'Tovább',exact:true}).click()
+    if(leg===0){
+      await page.getByRole('button',{name:'Táska rendezése'}).click()
+      await page.getByRole('button',{name:/Elad ·/}).first().click()
+      await page.getByRole('button',{name:/Vissza ide · Fogadó/}).click()
+      await page.getByRole('button',{name:'1 gomba',exact:true}).click()
+      await enter()
+      await page.clock.fastForward(5*60000)
+      await page.getByRole('button',{name:'Folytatom az utat'}).click()
+      await page.screenshot({path:info.outputPath('expedicio.png')})
+    }
+  }
+  await expect(page.getByText(/alap XP ×/)).toContainText('1 gomba')
+  await page.getByRole('button',{name:'Jutalom átvétele'}).click()
+  await expect(page.getByRole('button',{name:'Elindulok'})).toHaveCount(2)
+  await openPlace(page,'Pecsétpince')
+  await page.screenshot({path:info.outputPath('pince.png')})
+})
+
+test('a pince záróharca vereség után felszereléscserével újrapróbálható',async({page},info)=>{
+  const {applyCommand}=await import('../../supabase/functions/_shared/engine')
+  const {defaultLook,seeded}=await import('../../supabase/functions/_shared/model')
+  const now=new Date('2026-12-02T11:00:00Z')
+  const hero=applyCommand(null,{type:'create',cls:'Mágus',name:'Pince Pál',look:defaultLook},+now,seeded(12)).hero
+  hero.key=true;hero.floors=9
+  hero.inv=[{...hero.eq.weapon!,id:'fixture-bot',name:'Próbabot',atk:9000}]
+  await page.clock.install({time:now})
+  await page.goto('/')
+  await page.evaluate(h=>localStorage.setItem('pecsetvaros-preview-v1',JSON.stringify({hero:h,version:1,id:'fixture'})),hero)
+  await page.reload()
+  await page.getByRole('button',{name:/Pince Pál/}).click()
+  await openPlace(page,'Pecsétpince')
+  await page.screenshot({path:info.outputPath('emeletek.png')})
+  const duel=async(result:string)=>{
+    await page.getByRole('button',{name:'Kihívás',exact:true}).click()
+    await page.getByRole('button',{name:'Átugrás'}).click()
+    await expect(page.getByRole('heading',{name:result,exact:true})).toBeVisible()
+    await page.getByRole('button',{name:'Tovább',exact:true}).click()
+  }
+  await duel('Vereség')
+  await expect(page.locator('.room-dungeon .ledger button')).toBeDisabled()
+  await openPlace(page,'Karakterlap')
+  await page.getByRole('button',{name:'Felvesz'}).click()
+  await page.clock.fastForward(61*60000)
+  await openPlace(page,'Pecsétpince')
+  await duel('Győzelem')
+  await expect(page.locator('.dungeon-route .cleared')).toHaveCount(10)
+})
+
+test('régi Árnypenge profil, második kéz és futárlevél',async({page},info)=>{
+  const {applyCommand}=await import('../../supabase/functions/_shared/engine')
+  const {defaultLook,seeded}=await import('../../supabase/functions/_shared/model')
+  const hero=applyCommand(null,{type:'create',cls:'Árnypenge',name:'Hold Anna',look:defaultLook},Date.now(),seeded(10)).hero
+  hero.lvl=3
+  hero.inv.push({...hero.eq.weapon!,name:'Holdtőr',id:'second'})
+  await page.goto('/')
+  await page.evaluate(h=>localStorage.setItem('pecsetvaros-preview-v1',JSON.stringify({hero:h,version:1,id:'old'})),hero)
+  await page.reload()
+  await page.getByRole('button',{name:/Hold Anna/}).click()
+  await openPlace(page,'Karakterlap')
+  await page.getByRole('button',{name:'Második kézbe'}).click()
+  await expect(page.locator('.ledger').filter({hasText:'Második penge'})).toContainText('Holdtőr')
+  await openPlace(page,'Városnegyed')
+  await page.getByRole('button',{name:'Futárlevél felvétele'}).click()
+  await expect(page.getByRole('button',{name:'Kézbesítés folyamatban'})).toBeDisabled()
+  await page.locator('.courier-board').scrollIntoViewIfNeeded()
+  await page.screenshot({path:info.outputPath('futar.png')})
+  await openPlace(page,'Aréna')
+  await page.getByRole('button',{name:'Kihívás',exact:true}).first().click()
+  await page.getByRole('button',{name:'Átugrás'}).click()
+  await page.getByRole('button',{name:'Napló',exact:true}).click()
+  await expect(page.locator('.duel-log li').first()).toContainText('1. penge')
+  await page.screenshot({path:info.outputPath('penge.png')})
+})
+test('műhely, levéltár, griff, építés és napi kerék',async({page},info)=>{
+  const {applyCommand}=await import('../../supabase/functions/_shared/engine')
+  const {defaultLook,seeded}=await import('../../supabase/functions/_shared/model')
+  const hero=applyCommand(null,{type:'create',cls:'Bárd',name:'Réz Dalma',look:defaultLook},Date.now(),seeded(10)).hero
+  Object.assign(hero,{lvl:75,gold:3000,key:true,floors:10})
+  await page.goto('/')
+  await page.evaluate(h=>localStorage.setItem('pecsetvaros-preview-v1',JSON.stringify({hero:h,version:1,id:'fixture'})),hero)
+  await page.reload()
+  await page.getByRole('button',{name:/Réz Dalma/}).click()
+  const capture=async(selector:string,name:string)=>{
+    await page.locator(selector).scrollIntoViewIfNeeded()
+    await page.screenshot({path:info.outputPath(name+'.png')})
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(await page.evaluate(()=>innerWidth))
+  }
+  await openPlace(page,'Fegyverbolt')
+  await page.locator('.workshop summary').click()
+  await page.getByRole('button',{name:/2 sebzés · 75/}).click()
+  await expect(page.locator('.workshop')).toContainText('150 arany')
+  await capture('.workshop','muhely')
+  await openPlace(page,'Pecsétpince')
+  await capture('.archive','leveltar')
+  await openPlace(page,'Városnegyed')
+  await page.getByRole('button',{name:/Fűrészmalom/}).click()
+  await expect(page.locator('.building')).toBeVisible()
+  await page.getByRole('button',{name:/Etetés/}).click()
+  await page.getByRole('button',{name:/Kézbesítés ·/}).click()
+  await expect(page.locator('.roost button')).toBeDisabled()
+  await capture('.roost','erod')
+  await openPlace(page,'Kártyaszoba')
+  await page.getByRole('button',{name:'Pörgetés'}).click()
+  await expect(page.locator('.wheel button')).toBeDisabled()
+  await page.locator('.dial.spinning').evaluate(el=>Promise.all(el.getAnimations().map(anim=>anim.finished)).then(()=>true))
+  const winner=page.locator('.dial .winning')
+  await expect(page.locator('.wheel p')).toContainText(' '+await winner.innerText()+' arany')
+  // Rotating the square bounding box changes its height but preserves its centre.
+  const offset=await winner.evaluate(el=>{
+    const label=el.getBoundingClientRect(), dial=el.parentElement!.getBoundingClientRect()
+    return {x:label.x+label.width/2-dial.x-dial.width/2,y:label.y+label.height/2-dial.y-dial.height/2}
+  })
+  expect(Math.abs(offset.x)).toBeLessThan(1)
+  expect(Math.abs(offset.y+46)).toBeLessThan(1)
+  await capture('.wheel','kerek')
+})
+
+test('idézés léptetett visszajátszásban',async({page},info)=>{
+  const {applyCommand}=await import('../../supabase/functions/_shared/engine')
+  const {defaultLook,seeded}=await import('../../supabase/functions/_shared/model')
+  const hero=applyCommand(null,{type:'create',cls:'Nekromanta',name:'Köd Lili',look:defaultLook},Date.now(),seeded(10)).hero
+  hero.rivals[0].hp=300
+  await page.goto('/')
+  await page.evaluate(h=>localStorage.setItem('pecsetvaros-preview-v1',JSON.stringify({hero:h,version:1,id:'fixture'})),hero)
+  await page.reload()
+  await page.getByRole('button',{name:/Köd Lili/}).click()
+  await openPlace(page,'Aréna')
+  await page.locator('.room-arena .ledger button').first().click()
+  const dialog=page.getByRole('dialog')
+  await dialog.getByRole('button',{name:'Szünet'}).click()
+  for(let i=0;i<3 && !await dialog.locator('.familiar').isVisible();i++){
+    await dialog.getByRole('button',{name:'Következő esemény'}).click()
+  }
+  await expect(dialog.locator('.battle-state')).toContainText('2 kör')
+  await expect(dialog.locator('.familiar')).toBeVisible()
+  await page.screenshot({path:info.outputPath('idezes.png')})
 })
 

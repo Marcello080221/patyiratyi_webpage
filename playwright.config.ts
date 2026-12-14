@@ -9,7 +9,7 @@ export default defineConfig({
     {name:'mobil',use:{...devices['Pixel 7'],defaultBrowserType:'chromium',channel:'chrome'}},
   ],
   webServer:{
-    command:'npm run dev -- --host 127.0.0.1 --port 4179 --strictPort',
+    command:'npm run build && npm run preview -- --host 127.0.0.1 --port 4179 --strictPort',
     url:'http://127.0.0.1:4179',
     env:{VITE_SUPABASE_URL:'',VITE_SUPABASE_PUBLISHABLE_KEY:''},
     reuseExistingServer:false,

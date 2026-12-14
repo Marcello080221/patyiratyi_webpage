@@ -1,3 +1,6 @@
+import { tripRegion } from '../supabase/functions/_shared/content'
+import { practice } from './battleTimeline'
+import { credits as creditPaths, regionScene } from './sceneAssets'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { dayKey, xpNeeded, type Command, type Snapshot, type Replay } from '../supabase/functions/_shared/model'
@@ -29,6 +32,7 @@ function GameSession({saveKey,leave,local,session,recovery,onRecovered}:{saveKey
   const [place,setPlace]=useState<Place>('town')
   const [showCreate,setShowCreate]=useState(!local && !session)
   const [mobileNav,setMobileNav]=useState(false)
+  const [bagOrigin,setBagOrigin]=useState<Place|null>(null)
   const [busy,setBusy]=useState(false)
   const [error,setError]=useState('')
   const [replay,setReplay]=useState<Replay|null>(null)
@@ -61,6 +65,12 @@ function GameSession({saveKey,leave,local,session,recovery,onRecovered}:{saveKey
     return ()=>{active=false;clearInterval(timer);clearInterval(poll);window.removeEventListener('focus',sync);window.removeEventListener('storage',storage);document.removeEventListener('fullscreenchange',fs)}
   },[saveKey,local,writable,sync,accept])
   const h=snapshot?.hero
+  const completion=h?.district?.construction?.until
+  useEffect(()=>{
+    if(!completion)return
+    const timer=window.setTimeout(sync,Math.max(0,completion-Date.now()-offset.current)+100)
+    return ()=>window.clearTimeout(timer)
+  },[completion,sync])
   async function act(command:Command) {
     if(pending.current || !snapshot) return
     pending.current=true;setBusy(true);setError('')
@@ -68,12 +78,18 @@ function GameSession({saveKey,leave,local,session,recovery,onRecovered}:{saveKey
     catch(e){if(e instanceof Changed)accept(e.snapshot);setError(e instanceof Error?e.message:'A művelet nem sikerült.');if(!(e instanceof Changed)){try {accept(await exchange(local,{read:true},saveKey))}catch{/* Keep the last confirmed state visible. */}}}
     finally{pending.current=false;setBusy(false)}
   }
-  function open(p:Place) {setMobileNav(false);setPlace(p);if(p==='profile'&&!h)setShowCreate(true);window.scrollTo({top:0,behavior:'instant'})}
+  function open(p:Place) {setBagOrigin(null);setMobileNav(false);setPlace(p);if(p==='profile'&&!h)setShowCreate(true);window.scrollTo({top:0,behavior:'instant'})}
   async function toggleFullscreen(){try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{setError('A böngésző ebben az ablakban nem engedélyezi a teljes képernyőt.')}}
-  const props={h:h!,now,act}
+  const props={h:h!,now,act,manageBag:()=>{open('profile');setBagOrigin(place)},visit:open,
+    online:!local, standings:snapshot?.standings, refresh:sync}
+  useEffect(()=>{
+    if (local || place!=='arena' || !h?.league || snapshot?.standings || busy) return
+    const timer=window.setTimeout(sync,0)
+    return ()=>window.clearTimeout(timer)
+  },[local,place,h?.league,snapshot?.standings,busy,sync])
   const resource=(id:'coin'|'thirst'|'mushroom',value:number|string,label:string)=><span className={'resource '+id} title={label} aria-label={label+' '+value}><Icon id={id} size={16}/>{value}</span>
   const pageTitle=place==='town'?'Várostérkép':places[place][0]
-  const sceneArt=place==='tavern'&&h?.trip?'region-'+h.trip.offer.region:places[place][1]
+  const sceneArt=place==='tavern'&&h?.trip?regionScene(tripRegion(h.trip)):places[place][1]
   return <div className={place==="town" ? "world" : "world room room-"+place}>
     <header className="mast"><button className="mobile-menu" aria-label="Helyszínek menü" aria-expanded={mobileNav} onClick={()=>setMobileNav(!mobileNav)}><Icon id="menu"/></button>
       <button className="wordmark" onClick={()=>open('town')}><span><Icon id="seal" size={29}/></span>Pecsétváros</button>
@@ -89,9 +105,9 @@ function GameSession({saveKey,leave,local,session,recovery,onRecovered}:{saveKey
       <main className="workspace" style={place==="town"?undefined:{backgroundImage:"linear-gradient(0deg,#101918b5,transparent 90%),url("+art(sceneArt)+")"}}>{place!=="town" && <button className="room-back" onClick={()=>open("town")}>← Várostérkép</button>}<div className="page-title"><div><div className="crumb">Pecsétváros <span> / </span> {place==='town'?'Áttekintés':places[place][0]}</div><h1>{pageTitle}</h1></div>{!h&&<button className="mobile-start" onClick={()=>setShowCreate(true)}>{writable?'Új hős':'Belépés'}</button>}<div className="title-seal" aria-hidden="true"><Icon id={place} size={32}/></div></div>
         {error && <div className="notice error" role="alert">{error} {writable&&<button onClick={()=>void sync()}>Frissítés</button>}</div>}
         <div className={'columns '+(place==='town'?'home':'')}><div className="main-column">
-        {place==='town'?<TownMap open={open}/>
-        :<>{place!=='profile'&&<div className="scene" style={{backgroundImage:'url('+art(sceneArt)+')'}} role="img" aria-label={pageTitle}/>}
-          {h?<fieldset disabled={busy} className="actions">{place==='profile'?<Profile {...props}/>:place==='tavern'?<Tavern {...props}/>:place==='arena'?<Arena {...props}/>:place==='dungeon'?<Dungeon {...props}/>:place==='mine'?<Mine {...props}/>:place==='casino'?<Casino {...props}/>:place==='district'?<DistrictView {...props}/>:<Merchant {...props} shop={place}/>}</fieldset>
+        {place==='town'?<TownMap open={open} hero={h} now={now}/>
+        :<>
+          {h?<fieldset disabled={busy} className="actions">{place==='profile'?<>{bagOrigin && <button onClick={()=>open(bagOrigin)}>← Vissza ide · {places[bagOrigin][0]}</button>}<Profile {...props}/></>:place==='tavern'?<Tavern {...props}/>:place==='arena'?<Arena {...props} review={setReplay} practice={()=>setReplay(practice())}/>:place==='dungeon'?<Dungeon {...props}/>:place==='mine'?<Mine {...props}/>:place==='casino'?<Casino {...props}/>:place==='district'?<DistrictView {...props}/>:<Merchant {...props} shop={place}/>}</fieldset>
           :<section className="panel visitor"><h2>{place==='profile'?'A hősöd':places[place][0]}</h2><p>{descriptions[place]??'A kalandorod itt folytathatja az útját.'}</p><button className="primary" onClick={()=>setShowCreate(true)}>{writable?'Hős létrehozása':'Belépés a játékba'}</button></section>}</>}
         </div><aside className="journal">
         <section className="hero-card"><div className="side-label">Karakterlap</div>{h?<><Avatar look={h.look} size={80}/><h2>{h.name}</h2><p>{h.cls} · {h.lvl}. szint</p><progress value={h.xp} max={xpNeeded(h.lvl)} aria-label="Szintlépés"/><small>{h.xp} / {xpNeeded(h.lvl)} XP</small><button onClick={()=>open('profile')}>Felszerelés és edzés</button></>:<><div className="portrait-fan" aria-hidden="true">{[2,1,3].map(id=><img alt="" key={id} src={castImage('portraits/'+id+'.png')}/>)}</div><h2>Új kalandor</h2><p>Válassz kasztot, és nevezd el a hősödet.</p><button className="primary" disabled={writable&&!snapshot} onClick={()=>setShowCreate(true)}>{writable?'Hős létrehozása':'Belépés a játékba'}</button></>}</section>
@@ -104,7 +120,7 @@ function GameSession({saveKey,leave,local,session,recovery,onRecovered}:{saveKey
       {!writable||recovery?<Account recovery={recovery} onRecovered={onRecovered}/>:h?<p>A karaktered már elkészült.</p>:<>{legacy&&<section className="legacy"><h3>Béta hős átvitele</h3><p>{legacy.hero.name} · {legacy.hero.lvl}. szint · {legacy.hero.gold} arany</p><button disabled={busy} onClick={()=>void act({type:'import',legacy:legacy.source})}>Ezt a hőst folytatom</button></section>}<Creator busy={busy||!snapshot} onCreate={(name,cls,look)=>void act({type:'create',name,cls,look})}/></>}
       {error&&<p role="alert">{error}</p>}
     </Modal>}
-    {credits&&<Modal title="Alkotók és források" close={()=>setCredits(false)}><h2>Alkotók és források</h2><p>Bachraty Marcell · Pecsétváros</p><p>A város és helyszínei a játékhoz készült képregény-illusztrációk.</p><p><a href={import.meta.env.BASE_URL+'art/equipment/CREDITS.txt'} target="_blank" rel="noreferrer">Felszerelések és licencek</a></p><p><a href={import.meta.env.BASE_URL+'art/cast/CREDITS.txt'} target="_blank" rel="noreferrer">Szereplők és szörnyek</a></p></Modal>}
+    {credits&&<Modal title="Alkotók és források" close={()=>setCredits(false)}><h2>Alkotók és források</h2><p>Bachraty Marcell · Pecsétváros</p><p>A város és helyszínei a játékhoz készült képregény-illusztrációk.</p><p><a href={import.meta.env.BASE_URL+creditPaths.equipment} target="_blank" rel="noreferrer">Felszerelések és licencek</a></p><p><a href={import.meta.env.BASE_URL+creditPaths.cast} target="_blank" rel="noreferrer">Szereplők és szörnyek</a></p></Modal>}
     {replay&&h&&<Battle replay={replay} hero={h} place={place} close={()=>setReplay(null)}/>}
   </div>
 }
@@ -125,8 +141,8 @@ export default function Game() {
     const saves=Object.keys(localStorage).filter(k=>k===previewKey || k.startsWith(previewKey+':'))
     return <main className="profile-lobby"><section><h1>Pecsétváros</h1><h2>Válassz profilt</h2>
       {saves.map(key=>{
-        try {const hero=JSON.parse(localStorage.getItem(key)!).hero
-          return <button key={key} onClick={()=>setProfile(key)}><Avatar look={hero.look} size={48}/>{hero.name} · {hero.lvl}. szint</button>
+        try {const {hero,updatedAt}=JSON.parse(localStorage.getItem(key)!)
+          return <button key={key} onClick={()=>setProfile(key)}><Avatar look={hero.look} size={48}/><span>{hero.name} · {hero.cls} · {hero.lvl}. szint<br/><small>Helyi mentés · {updatedAt?new Date(updatedAt).toLocaleString('hu-HU'):hero.day}</small></span></button>
         } catch {return null}
       })}
       <button onClick={()=>setProfile(previewKey+':'+actionId())}>Új helyi profil</button>
@@ -135,4 +151,3 @@ export default function Game() {
   }
   return <>{message && <p role="alert">{message}</p>}<GameSession key={profile+(session?.user.id??'')} saveKey={profile} leave={()=>void leave()} session={profile==='cloud'||recovery?session:null} local={profile!=='cloud'&&!recovery} recovery={recovery} onRecovered={()=>{setRecovery(false);setProfile('cloud')}}/></>
 }
-

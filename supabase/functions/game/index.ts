@@ -1,5 +1,6 @@
 import { applyCommand, publicHero } from '../_shared/engine.ts'
 import { refreshDay } from '../_shared/hero.ts'
+import { challenge, joinLeague } from '../_shared/league.ts'
 import { seeded, type Command, type Hero, type Replay } from '../_shared/model.ts'
 
 declare const Deno: { env: {get(name: string): string | undefined}; serve(fn: (req: Request) => Promise<Response>): void }
@@ -36,12 +37,36 @@ Deno.serve(async req => {
     const saved = await read()
     const now = Date.now()
     const snapshot = (row?: Save, duplicate = false) => ({hero: row ? publicHero(refreshDay(row.state, now)) : null, version: row?.revision ?? 0, serverTime: now, ...(duplicate && row?.last_replay ? {replay: row.last_replay} : {})})
-    if (body.read === true) return json(snapshot(saved))
+    const table = url + '/rest/v1/game_saves?'
+    if (body.read === true) {
+      if (!saved?.state.league) return json(snapshot(saved))
+      const query = new URLSearchParams({
+        select:'revision,season:state->league->>season,seasonPoints:state->league->seasonPoints,guild:state->league->>guild,id:state->league->>id,points:state->league->points,name:state->>name,cls:state->>cls,lvl:state->lvl',
+        'state->league->>id':'not.is.null',order:'state->league->points.desc,state->league->>id.asc',limit:'50',
+      })
+      const ranks = await fetch(table + query,{headers})
+      if (!ranks.ok) throw new Error('league')
+      return json({...snapshot(saved),standings:await ranks.json()})
+    }
     if (!Number.isSafeInteger(body.version) || body.version < 0 || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(body.id)) return json({error: 'Érvénytelen műveletazonosító.'}, 400)
     if (saved?.last_action === body.id) return json(snapshot(saved, true))
     if ((saved?.revision ?? 0) !== body.version) return json({error: 'A hősöd egy másik ablakban változott. Frissítettük az állapotot.', snapshot: snapshot(saved)}, 409)
-    let result
-    try { result = applyCommand(saved?.state ?? null, body.command as Command, now, seeded(crypto.getRandomValues(new Uint32Array(1))[0])) }
+    let result: {hero:Hero; replay?:Replay}
+    const command = body.command as Command
+    const rng = seeded(crypto.getRandomValues(new Uint32Array(1))[0])
+    try {
+      if (saved && command.type === 'joinLeague') {
+        result = joinLeague(saved.state,now,crypto.randomUUID())
+      } else if (saved && command.type === 'pvp') {
+        if (!/^[0-9a-f-]{36}$/.test(command.id) || !Number.isSafeInteger(command.revision)) return json({error:'Hibás kihívás.'},400)
+        const query = new URLSearchParams({'state->league->>id':'eq.'+command.id,revision:'eq.'+command.revision,select:'state',limit:'1'})
+        const response = await fetch(table + query,{headers})
+        if (!response.ok) throw new Error('A liga nem érhető el.')
+        const opponent = (await response.json())[0]
+        if (!opponent) return json({error:'Az ellenfél mentése megváltozott. Válassz újra.'},422)
+        result = challenge(saved.state,opponent.state,now,rng)
+      } else result = applyCommand(saved?.state ?? null,command,now,rng)
+    }
     catch (err) { return json({error: err instanceof Error ? err.message : 'Érvénytelen lépés.'}, 422) }
     const write = await fetch(url + '/rest/v1/rpc/save_game_action', {method: 'POST', headers, body: JSON.stringify({p_owner: owner, p_expected: body.version, p_action: body.id, p_state: result.hero, p_replay: result.replay ?? null})})
     if (!write.ok) throw new Error('database')

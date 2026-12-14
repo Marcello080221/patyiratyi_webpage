@@ -84,3 +84,74 @@ test('blackjack tét, folytatás és a bank zárt lapja',()=>{
   const done=applyCommand(structuredClone(hero),{type:'stand'},noon,()=>.32).hero
   assert.equal(done.cards.phase,'done');assert.throws(()=>applyCommand(done,{type:'stand'},noon,()=>.32))
 })
+
+test('az arénajutalom a lezárt csatához tartozik, az XP-korlátot is követi',()=>{
+  for(const count of [0,10]){
+    const h=applyCommand(null,{type:'create',name:'Pajzs',cls:'Harcos',look:defaultLook},noon,seeded(2)).hero
+    h.arenaWins=count
+    h.rivals[0]={...h.rivals[0],hp:1,armor:0,shield:false,cls:'Bárd',lvl:1}
+    const {hero,replay}=applyCommand(h,{type:'arena',index:0},noon,seeded(31))
+    assert.equal(hero.honor-h.honor,5)
+    assert.equal(hero.xp-h.xp,count===0?12:0)
+    assert.equal(replay.reward,count===0?'+12 XP · +5 becsület':'+5 becsület')
+    hero.note='Másik esemény'
+    assert.equal(replay.scene,'arena')
+    assert.deepEqual(replay.look,h.look)
+  }
+})
+
+for(const legacy of [true,false])test('két vereség után is lezárható mentett expedíció · '+(legacy?'régi':'v2'),()=>{
+  const rng=seeded(482)
+  let now=noon
+  let h=applyCommand(null,{type:'create',cls:'Mágus',name:'Rév',look:defaultLook},now,rng).hero
+  const run=command=>{const out=applyCommand(JSON.parse(JSON.stringify(h)),command,now,rng);h=out.hero;return out}
+  run({type:'start',index:0})
+  if(legacy){delete h.trip.version;delete h.trip.secondRegion}
+  const foes=[]
+  for(let leg=0;leg<2;leg++){
+    for(let i=0;i<5;i++)run({type:'choose',index:encounter(h.trip).options.findIndex(o=>o.clue)})
+    h.cls='Harcos';h.lvl=1;for(const k in h.attrs)h.attrs[k]=1;h.eq={}
+    const attempt=applyCommand(h,{type:'fight'},now,seeded(1));h=attempt.hero
+    const loss=attempt.replay
+    assert.equal(loss.won,false)
+    const step=h.trip.step
+    assert.throws(()=>run({type:'resume'}))
+    now=h.trip.until;run({type:'resume'})
+    assert.equal(h.trip.step,step);assert.equal(h.trip.stage,'battle')
+    h.cls='Mágus';h.attrs.int=10000
+    const win=run({type:'fight'}).replay
+    assert.equal(win.won,true);foes.push(win.enemy.name)
+    if(leg===0){run({type:'loot',index:1});now=h.trip.until;run({type:'resume'})}
+  }
+  assert.equal(foes[0]===foes[1],legacy)
+  const mushrooms=h.mushrooms
+  run({type:'finish'})
+  assert.equal(h.mushrooms,mushrooms+(legacy?0:1));assert.equal(h.trip,null)
+  assert.throws(()=>run({type:'finish'}))
+})
+test('tizedik pinceemelet vereség, időzár és egyetlen zárójutalom',()=>{
+  let h=applyCommand(null,{type:'create',cls:'Mágus',name:'Rév',look:defaultLook},noon,seeded(1)).hero
+  h.key=true;h.floors=9
+  const lost=applyCommand(h,{type:'dungeon'},noon,seeded(12))
+  assert.equal(lost.replay.won,false);h=lost.hero
+  assert.equal(h.floors,9);assert.throws(()=>applyCommand(h,{type:'dungeon'},noon+minute,seeded(12)))
+  h.attrs.int=4000
+  const win=applyCommand(h,{type:'dungeon'},h.dungeonAt,seeded(12))
+  assert.equal(win.hero.floors,10);assert.equal(win.hero.inv.filter(it=>it.art==='epic').length,1)
+  assert.throws(()=>applyCommand(win.hero,{type:'dungeon'},win.hero.dungeonAt,seeded(12)))
+})
+
+test('a leszerződött pihenő megmarad napváltás és a hátas lejárta után',()=>{
+  const now=Date.parse('2026-12-02T22:59:30Z'),rng=seeded(930)
+  let h=applyCommand(null,{type:'create',cls:'Bárd',look:defaultLook,name:'Lovas'},now,rng).hero
+  h.district.mountUntil=now+1000
+  const contracted=h.offers[0].wait*.75
+  h=applyCommand(h,{type:'start',index:0},now,rng).hero
+  const first=encounter(h.trip)
+  const next=now+minute
+  h=refreshDay(JSON.parse(JSON.stringify(h)),next)
+  assert.deepEqual(encounter(h.trip),first)
+  h.trip.step=5;h.trip.stage='loot'
+  h=applyCommand(h,{type:'loot',index:1},next,rng).hero
+  assert.equal(h.trip.until,next+contracted*minute)
+})

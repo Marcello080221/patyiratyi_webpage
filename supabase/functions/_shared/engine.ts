@@ -1,8 +1,8 @@
-import { capacity, integer, minute, potionPrices, requireRule as check, xpNeeded, trainCost, saleValue, attributes, slots, type Attribute, type Command, type Hero, type Item, type Random, type Replay, type Expedition, type Enemy } from './model.ts'
-import { dungeonEnemy, encounter, enemy, item, offers, regions, rivals, shopStock } from './content.ts'
+import { guilds, mineralWeekend, forgeCost, capacity, integer, minute, potionPrices, requireRule as check, xpNeeded, trainCost, saleValue, attributes, slots, type Attribute, type Command, type Hero, type Item, type Random, type Replay, type Expedition, type Enemy } from './model.ts'
+import { archiveGuards, nextRegion, tripRegion, settlement, dungeonEnemy, encounter, enemy, item, offers, regions, rivals, shopStock } from './content.ts'
 import { fight, fighter } from './combat.ts'
 import { importHero, newHero, refreshDay } from './hero.ts'
-import { cityCommand, district } from './city.ts'
+import { travelFactor, prizes, cityCommand, district } from './city.ts'
 
 function at<T>(arr: T[], index: number) {
   check(Number.isInteger(index) && index >= 0 && index < arr.length, 'Ez a választás már nem érhető el.')
@@ -14,11 +14,13 @@ function pay(h: Hero, cost: number) {
 }
 function take(h: Hero, it: Item) { (h.inv.length < capacity ? h.inv : h.chest).push(it) }
 function xp(h: Hero, amount: number) {
-  h.xp += Math.floor(amount * (1 + Math.min(.25, (h.district?.album.length ?? 0) * .005)))
+  const credited = Math.floor(amount * (1 + Math.min(.25, (h.district?.album.length ?? 0) * .005)))
+  h.xp += credited
   while (h.xp >= xpNeeded(h.lvl)) {
     h.xp -= xpNeeded(h.lvl); h.lvl++; h.points += 3
     for (const k of attributes) h.attrs[k]++
   }
+  return credited
 }
 function stage(h: Hero, expected: Expedition['stage']) {
   check(h.trip && h.trip.stage === expected, 'Az expedíció másik állomáson tart.')
@@ -77,12 +79,67 @@ export function applyCommand(saved: Hero | null, cmd: Command, now: number, rng:
     return replay.won
   }
   switch (cmd.type) {
+    case 'guild': {
+      check(h.league && !h.imported && !h.league.guild && guilds.includes(cmd.name),'A céhbe most nem léphetsz be.')
+      h.league.guild=cmd.name
+      h.note='Csatlakoztál a céhhez · '+cmd.name
+      break
+    }
+    case 'wheel': {
+      const d=district(h,now)
+      check(cmd.day===h.day && d.wheel?.day!==h.day,'Naponta egyszer pörgethetsz.')
+      const index=integer(rng,0,prizes.length-1)
+      d.wheel={day:h.day,index}
+      h.gold+=prizes[index]
+      h.note='A szerencsekerék jutalma +'+prizes[index]+' arany.'
+      break
+    }
+    case 'forge': {
+      const it=Object.values(h.eq).find(x=>x?.id===cmd.id)
+      check(h.lvl>=5 && it && (it.rank ?? 0)===cmd.rank && cmd.rank<3,'Ez a tárgy most nem fejleszthető.')
+      pay(h,forgeCost(it))
+      it.rank=cmd.rank+1
+      if(it.slot==='weapon')it.atk+=2
+      else it.def+=2
+      h.note=it.name+' · '+it.rank+'. fokozat'
+      break
+    }
+    case 'archive': {
+      const floor=h.archive ?? 0
+      check(h.floors===10 && floor===cmd.floor && now>=h.dungeonAt,'A levéltár most zárva van.')
+      const foe=at(archiveGuards,floor)
+      h.dungeonAt=now+60*minute
+      if(duel(foe)){
+        h.archive=floor+1
+        const earned=xp(h,40*foe.lvl)
+        h.gold+=20*foe.lvl
+        const final=h.archive===archiveGuards.length
+        const loot=item(rng,Math.max(h.lvl,foe.lvl),'chest',final?2:1)
+        if(final)loot.name='A levéltáros palástja'
+        take(h,loot)
+        h.note=loot.name+' · +'+earned+' XP · +'+20*foe.lvl+' arany'
+      }
+      break
+    }
+    case 'board': {
+      check(h.lvl >= 3 && cmd.day === h.day, 'A megbízás lejárt vagy még zárva van.')
+      if (!h.board) {
+        h.board = {day:h.day,stage:'active'}
+        h.note = 'Futárlevél átvéve. Fejezz be egy expedíciót éjfélig.'
+      } else {
+        check(h.board.stage === 'ready', 'A díj most nem vehető át.')
+        h.board.stage = 'paid'
+        h.gold += 60
+        h.note = 'A városi posta kifizetett 60 aranyat.'
+      }
+      break
+    }
     case 'start': {
       check(!h.trip && !h.district?.guard, 'Előbb fejezd be a jelenlegi expedíciót vagy őrszolgálatot.')
       const offer = {...at(h.offers, cmd.index)}
-      if ((h.district?.mountUntil ?? 0) > now) offer.wait *= .75
+      offer.wait *= travelFactor(h.district,now)
       spendThirst(h, offer.cost)
-      h.trip = {offer, seed: integer(rng, 1, 0xffffffff), step: 0, stage: 'trail', heroism: 0, clues: 0, until: 0, loot: item(rng, h.lvl, 'chest', 1)}
+      h.trip = {version:2, secondRegion:nextRegion(offer), offer, seed: integer(rng, 1, 0xffffffff), step: 0, stage: 'trail', heroism: 0, clues: 0, until: 0, loot: item(rng, h.lvl, 'chest', 1)}
       h.note = 'Útnak indultál.'; break
     }
     case 'choose': {
@@ -94,7 +151,7 @@ export function applyCommand(saved: Hero | null, cmd: Command, now: number, rng:
     }
     case 'fight': {
       const trip = stage(h, 'battle')
-      const region = regions[trip.offer.region]
+      const region = regions[tripRegion(trip)]
       const won = duel(enemy(region.foe, h.lvl, trip.step === 5 ? 'Harcos' : 'Felderítő', region.image, trip.step === 5 ? .68 : .86))
       if (won) trip.stage = trip.step === 5 ? 'loot' : 'finish'
       else { trip.until = now + minute; trip.stage = 'rest' }
@@ -107,6 +164,7 @@ export function applyCommand(saved: Hero | null, cmd: Command, now: number, rng:
       if (cmd.index === 1) h.gold += 25 * h.lvl
       if (cmd.index === 2) h.mushrooms++
       t.stage = 'rest'; t.until = now + t.offer.wait * minute
+      if(t.version===2)t.firstClues=t.clues
       t.midLoot = true
       h.note = 'A zsákmány a tiéd. A csapat pihenőt tart.'; break
     }
@@ -117,15 +175,14 @@ export function applyCommand(saved: Hero | null, cmd: Command, now: number, rng:
     }
     case 'finish': {
       const t = stage(h, 'finish')
-      const score = t.heroism + (t.clues >= 2 ? 6 : 0)
-      const bonus = score >= 40 ? 1.35 : score >= 30 ? 1.2 : score >= 20 ? 1.1 : 1
-      const reward = Math.round((35 + h.lvl * 15) * bonus * t.offer.cost / 10)
-      const gold = (35 + h.lvl * 8) * t.offer.cost / 10
-      xp(h, reward); h.gold += gold; h.honor += t.offer.cost
+      if (h.board?.stage === 'active') h.board.stage = 'ready'
+      const {xp:reward,gold,complete}=settlement(t,h.lvl)
+      if(t.version===2 && complete) h.mushrooms++
+      const credited=xp(h, reward); h.gold += gold; h.honor += t.offer.cost
       const found = h.lvl >= 10 && !h.key
       if (found) h.key = true
       h.trip = null; h.offers = offers(rng)
-      h.note = 'Expedíció teljesítve! +' + reward + ' XP, +' + gold + ' arany.' + (found ? ' Megtaláltad a Pecsétpince kulcsát!' : ''); break
+      h.note = 'Expedíció teljesítve! +' + credited + ' XP, +' + gold + ' arany, +' + t.offer.cost + ' becsület.' + (t.version===2 && complete?' +1 gomba a két megbízásért.':'') + (found ? ' Megtaláltad a Pecsétpince kulcsát!' : ''); break
     }
     case 'beer':
       check(h.mushrooms > 0 && h.beers < 10 && h.thirst < 100, 'Most nem kérhetsz sört.')
@@ -156,13 +213,22 @@ export function applyCommand(saved: Hero | null, cmd: Command, now: number, rng:
     case 'reroll':
       check(cmd.shop === 'smith' || cmd.shop === 'magic', 'Ismeretlen üzlet.')
       pay(h, 20); h.stock[cmd.shop] = shopStock(rng, h.lvl, cmd.shop, h.cls); h.note = 'Megérkezett az új áru.'; break
+    case 'offhand':
     case 'equip':
     case 'sell': {
       const i = h.inv.findIndex(it => it.id === cmd.id)
       const it = at(h.inv, i)
       h.inv.splice(i, 1)
       if (cmd.type === 'sell') { h.gold += saleValue(it); h.note = 'Eladtad: ' + it.name }
-      else { check(it.slot !== 'shield' || h.cls === 'Harcos', 'Pajzsot a harcos viselhet.'); const old = h.eq[it.slot]; if (old) h.inv.push(old); h.eq[it.slot] = it; h.note = 'Felszerelted: ' + it.name }
+      else {
+        check(it.slot !== 'shield' || h.cls === 'Harcos', 'Pajzsot a harcos viselhet.')
+        if (cmd.type === 'offhand') check(h.cls === 'Árnypenge' && it.slot === 'weapon', 'A második kézbe az Árnypenge tehet fegyvert.')
+        const slot = cmd.type === 'offhand' ? 'offhand' : it.slot
+        const old = h.eq[slot]
+        if (old) h.inv.push(old)
+        h.eq[slot] = it
+        h.note = 'Felszerelted: ' + it.name
+      }
       break
     }
     case 'claim': {
@@ -199,16 +265,29 @@ export function applyCommand(saved: Hero | null, cmd: Command, now: number, rng:
       const gold = h.mine * integer(rng, 6, 12) + h.lvl
       h.gold += gold; xp(h, h.lvl * (cmd.type === 'deep' ? 12 : 5))
       h.note = 'Bányászati jutalom: ' + gold + ' arany.'
-      if (rng() < .6) { const size = integer(rng, 0, 2); h.gems.push({size, t: rng() < .08 ? 'all' : attributes[integer(rng, 0, 4)], lv: (size + 1) * (1 + Math.ceil(h.mine / 2))}); h.note += ' Drágakövet találtál!' }
+      if (rng() < (mineralWeekend(h.day) ? .8 : .6)) { const size = integer(rng, 0, 2); h.gems.push({size, t: rng() < .08 ? 'all' : attributes[integer(rng, 0, 4)], lv: (size + 1) * (1 + Math.ceil(h.mine / 2))}); h.note += ' Drágakövet találtál!' }
       break
     }
     case 'mineUp':
       check(h.mine < 100, 'Elérted a legmagasabb bányaszintet.'); pay(h, h.mine * 250); h.mine++; h.note = 'A bánya új szintre fejlődött.'; break
-    case 'guard': case 'collectGuard': case 'cancelGuard': case 'mount': case 'mill': case 'quarry': case 'feed':
+    case 'guard': case 'collectGuard': case 'cancelGuard': case 'mount': case 'mill': case 'quarry': case 'flight': case 'feed':
       cityCommand(h,cmd,now);break
     case 'deal': cardGame(h, cmd, rng); break
     case 'hit': case 'stand': cardGame(h, {type: cmd.type}, rng); break
     default: throw new Error('Ismeretlen művelet.')
+  }
+  if (replay) {
+    const record = replay as Replay
+    record.scene = cmd.type === 'fight' ? 'expedition' : cmd.type === 'deep' ? 'mine' : cmd.type === 'arena' ? 'arena' : 'dungeon'
+    record.region = saved.trip ? tripRegion(saved.trip) : undefined
+    record.look = {...saved.look}
+    let earnedXp = h.xp - saved.xp
+    for (let level = saved.lvl; level < h.lvl; level++) earnedXp += xpNeeded(level)
+    const loot = [...h.inv,...h.chest].filter(item => ![...saved.inv,...saved.chest].some(old => old.id === item.id))
+    record.reward = [earnedXp && '+'+earnedXp+' XP', h.gold > saved.gold && '+'+(h.gold-saved.gold)+' arany',
+      h.honor > saved.honor && '+'+(h.honor-saved.honor)+' becsület', ...loot.map(item=>item.name),
+      h.gems.length > saved.gems.length && 'Drágakő'].filter(Boolean).join(' · ')
+    if(cmd.type==='arena')h.lastArena=record
   }
   return {hero: h, ...(replay ? {replay} : {})}
 }

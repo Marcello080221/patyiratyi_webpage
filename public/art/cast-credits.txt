@@ -1,0 +1,7 @@
+Pecsétváros · Szereplők és szörnyek
+
+Festett hősportrék: public/art/hero-15.webp – hero-30.webp.
+Pixelportrék: public/img/portraits/.
+A játék a szörnyek képeit a public/img/monsters/ készletből választja.
+E készletekhez a projektben nincs külön feltüntetett szerző vagy
+továbbfelhasználási licenc.

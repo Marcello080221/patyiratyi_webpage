@@ -1,7 +1,7 @@
 import { useState } from 'react'
 
 import { img, art } from './art'
-import { classes, classText, defaultLook, type HeroClass, type Look } from '../supabase/functions/_shared/model'
+import { attrNames, mainAttr, classes, classText, defaultLook, type HeroClass, type Look } from '../supabase/functions/_shared/model'
 
 const SKIN = ['#f5d0b0', '#e0a878', '#b9774a', '#8a5233', '#f2c7c0']
 const HAIRC = ['#2b1a0e', '#7a4a22', '#d9a441', '#b3321f', '#cfcfcf']
@@ -59,7 +59,14 @@ export function Creator({ onCreate, busy }: { onCreate: (name: string, cls: Hero
   return (
     <div className="creator">
       <h2>Karakteralkotás</h2>
-      <div className="creator-id"><Avatar look={look} size={112} /><label>A hős neve<input placeholder="Karaktered neve" value={name} maxLength={32} onChange={e => setName(e.target.value)} /></label></div>
+      <h3>1. Kaszt</h3><div className="class-picker">
+        {classes.map(c => (
+          <button key={c} aria-pressed={cls === c} className={cls === c ? 'on' : ''} onClick={() => setCls(c)}>{c}</button>
+        ))}
+      </div>
+      <p aria-live="polite"><strong>{cls} · {attrNames[mainAttr[cls]]}</strong> · {classText[cls]}</p>
+      <h3>2. Megjelenés</h3>
+      <div className="creator-id"><Avatar look={look} size={112} /><strong>{cls} · {attrNames[mainAttr[cls]]}</strong></div>
             <div className="appearance-bar"><button aria-label="Előző megjelenés" onClick={()=>setLook({...look,portrait:15+(look.portrait-15+15+16)%16})}>‹</button>
         <strong>Megjelenés</strong><button aria-label="Következő megjelenés" onClick={()=>setLook({...look,portrait:15+(Math.max(14,look.portrait)-14)%16})}>›</button>
         <button onClick={()=>setLook({...look,portrait:15+Math.floor(Math.random()*16),hat:Math.floor(Math.random()*4)})}>Véletlen külső</button></div>
@@ -76,12 +83,8 @@ export function Creator({ onCreate, busy }: { onCreate: (name: string, cls: Hero
           <button onClick={() => step(k, n, 1)} aria-label={`${label} következő`}>▶</button>
         </div>
       ))}</details>
-      <h3>Kaszt</h3><div className="class-picker">
-        {classes.map(c => (
-          <button key={c} aria-pressed={cls === c} className={cls === c ? 'on' : ''} onClick={() => setCls(c)}>{c}</button>
-        ))}
-      </div>
-      <p>{classText[cls]}</p>
+      <h3>3. Név</h3>
+      <label>A hős neve<input placeholder="Karaktered neve" value={name} maxLength={32} onChange={e => setName(e.target.value)} /></label>
       <button className="primary" disabled={!name.trim() || busy} onClick={() => onCreate(name, cls, look)}>Kaland indítása</button>
     </div>
   )

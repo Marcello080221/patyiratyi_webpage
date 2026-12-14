@@ -1,13 +1,27 @@
 import { dayKey, minute, requireRule, type Hero } from './model.ts'
 
 export type District = {
+  mountKind?: number
+  construction?: {building:'mill'|'quarry'; until:number}
+  wheel?: {day:string; index:number}
+  flightDay?: string
   guard: {end: number; hours: number; reward: number} | null
   mountUntil: number
   album: string[]
   fortress: {wood: number; stone: number; mill: number; quarry: number; producedAt: number}
   pet: {level: number; lastFeed: string}
 }
-export type CityCommand = {type:'guard'; hours:number} | {type:'collectGuard'|'cancelGuard'|'mount'|'mill'|'quarry'|'feed'}
+export const mounts = [
+  {name:'Postakanca',price:100,save:25},
+  {name:'Hegyi öszvér',price:50,save:10},
+  {name:'Szélgriff',price:300,save:40},
+]
+export const prizes = [20, 45, 10, 80, 25, 50]
+export function travelFactor(d:District|undefined,now:number) {
+  if (!d || d.mountUntil<=now) return 1
+  return 1-mounts[d.mountKind ?? 0].save/100
+}
+export type CityCommand = {type:'guard'; hours:number} | {type:'mount'; kind?:number} | {type:'collectGuard'|'cancelGuard'|'mill'|'quarry'|'feed'|'flight'}
 export function district(h: Hero, now: number): District {
   return h.district ??= {guard:null,mountUntil:0,album:[],fortress:{wood:0,stone:0,mill:1,quarry:1,producedAt:now},pet:{level:0,lastFeed:''}}
 }
@@ -30,17 +44,35 @@ export function cityCommand(h: Hero, cmd: CityCommand, now: number) {
     case 'cancelGuard':
       requireRule(d.guard && d.guard.end>now,'Nincs megszakítható szolgálat.')
       d.guard=null;h.note='Véget vetettél a szolgálatnak.';break
-    case 'mount':
-      requireRule(h.gold>=100,'A hátasbérlethez 100 arany kell.')
-      h.gold-=100;d.mountUntil=Math.max(now,d.mountUntil)+14*86400000;h.note='A postakanca 14 napig a rendelkezésedre áll.';break
+    case 'mount': {
+      const kind=cmd.kind ?? 0
+      const mount=mounts[kind]
+      requireRule(Number.isInteger(kind) && mount && h.gold>=mount.price,'Érvénytelen bérlet vagy kevés arany.')
+      requireRule(d.mountUntil<=now || (d.mountKind ?? 0)===kind,'A bérlet lejárata után válthatsz hátast.')
+      h.gold-=mount.price
+      d.mountKind=kind
+      d.mountUntil=Math.max(now,d.mountUntil)+14*86400000
+      h.note=mount.name+' · 14 napos bérlet.'
+      break
+    }
     case 'mill': case 'quarry': {
       requireRule(h.lvl>=25,'Az erőd a 25. szinten nyílik.')
       const f=d.fortress
       Object.assign(f,resources(d,now))
       const level=f[cmd.type], cost=(level-1)*6
       requireRule(level<20 && f.wood>=cost && f.stone>=cost && h.gold>=level*50,'A fejlesztéshez több nyersanyag vagy arany kell.')
-      f.wood-=cost;f.stone-=cost;h.gold-=level*50;f[cmd.type]++
-      h.note='Elkészült az épület fejlesztése.';break
+      requireRule(!d.construction,'Már folyik egy építkezés.')
+      f.wood-=cost;f.stone-=cost;h.gold-=level*50
+      d.construction={building:cmd.type,until:now+level*5*minute}
+      h.note='Megkezdődött az építkezés.';break
+    }
+    case 'flight': {
+      requireRule(h.lvl>=75 && d.pet.level>0 && d.flightDay!==h.day,'A griff még nem indulhat útnak.')
+      d.flightDay=h.day
+      const reward=100+5*d.pet.level
+      h.gold+=reward
+      h.note='A postagriff hazatért. +'+reward+' arany.'
+      break
     }
     case 'feed': {
       requireRule(h.lvl>=75 && d.pet.lastFeed!==dayKey(now) && h.gold>=100,'A kedvenc naponta egyszer etethető 100 aranyért, a 75. szinttől.')

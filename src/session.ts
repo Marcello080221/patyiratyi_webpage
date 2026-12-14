@@ -34,7 +34,7 @@ export async function exchange(local: boolean, body: RequestBody, saveKey = prev
     if ('read' in body || old?.id === body.id) return state
     if (body.version !== state.version) throw new Changed('A helyi mentés egy másik ablakban változott.', state)
     const result = applyCommand(old?.hero ?? null, body.command, now, seeded(crypto.getRandomValues(new Uint32Array(1))[0]))
-    localStorage.setItem(saveKey, JSON.stringify({hero: result.hero, version: state.version + 1, id: body.id}))
+    localStorage.setItem(saveKey, JSON.stringify({hero: result.hero, updatedAt:now, version: state.version + 1, id: body.id}))
     return {hero: publicHero(result.hero), version: state.version + 1, serverTime: now, replay: result.replay}
   }
   return navigator.locks ? navigator.locks.request(saveKey, execute) : execute()

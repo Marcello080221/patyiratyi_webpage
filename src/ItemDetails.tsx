@@ -10,7 +10,7 @@ export function ItemDetails({ item }: {item: Item}) {
   ].filter(Boolean)
 
   return <div className="gear-detail">
-    <strong>{item.name}</strong>
+    <strong>{item.name}{item.rank?' +'+item.rank:''}</strong>
     <small>{rarities[item.rarity]} · {slotNames[item.slot]}</small>
     <span>{properties.join(' · ')}</span>
   </div>
