@@ -12,11 +12,14 @@ import { castImage } from './cast'
 import Avatar, { Creator } from './Avatar'
 import Account from './Account'
 import Battle from './Battle'
-import { Arena, Casino, DistrictView, Dungeon, Merchant, Mine, Profile, Tavern } from './Activities'
+import { lazy, Suspense } from "react"
+import { Arena, DistrictView, Dungeon, Merchant, Mine, Profile, Tavern } from './Activities'
 import { Icon, TownMap } from './Map'
 import { places, type Place } from './geography'
 import './Game.css'
+import './Release.css'
 
+const Casino=lazy(()=>import('./Casino'))
 const routes: Place[] = ['town','profile','tavern','arena','dungeon','smith','magic','mine','casino','district']
 const descriptions: Partial<Record<Place,string>> = {tavern:'Két megbízás vár a fogadós asztalán.',arena:'Három kihívó a városi porondon.',dungeon:'Tíz ellenfél a régi vámhivatal alatt.',smith:'Fegyverek és páncélok a következő kalandhoz.',magic:'Felszerelés és bájitalok a füvesmestertől.'}
 function Modal({title,close,children}:{title:string;close:()=>void;children:ReactNode}) {
@@ -42,9 +45,16 @@ function GameSession({saveKey,leave,local,session,recovery,onRecovered}:{saveKey
   const [credits,setCredits]=useState(false)
   const pending=useRef(false)
   const offset=useRef(0)
+  const needsClock=!!(snapshot?.hero?.district?.construction || snapshot?.hero?.district?.guard || snapshot?.hero?.trip?.until || place==='arena' || place==='dungeon' || place==='district' || place==='profile')
   const writable=local||!!session
+  useEffect(()=>{
+    if(!needsClock)return
+    const id=setInterval(()=>{if(!document.hidden)setNow(Date.now()+offset.current)},1000)
+    return ()=>clearInterval(id)
+  },[needsClock])
   const accept=useCallback((next:Snapshot)=>{
     offset.current=next.serverTime-Date.now()
+    setNow(next.serverTime)
     setSnapshot(old=>old && (old.version>next.version || (old.version===next.version && old.serverTime>next.serverTime))?old:next)
   },[])
   const sync=useCallback(async()=>{
@@ -56,7 +66,7 @@ function GameSession({saveKey,leave,local,session,recovery,onRecovered}:{saveKey
     let active=true
     if(writable) exchange(local,{read:true},saveKey).then(s=>{if(active)accept(s)}).catch(e=>{if(active)setError(e.message)})
     let lastDay = dayKey(Date.now()+offset.current)
-    const timer=setInterval(()=>{const time = Date.now()+offset.current; setNow(time); const nextDay=dayKey(time); if(nextDay!==lastDay){lastDay=nextDay; void sync()}},1000)
+    const timer=setInterval(()=>{const time = Date.now()+offset.current; const nextDay=dayKey(time); if(nextDay!==lastDay){lastDay=nextDay; void sync()}},1000)
     const poll=setInterval(()=>{if(!document.hidden)void sync()},60000)
     const storage=(e:StorageEvent)=>{if(e.key===saveKey && local)void sync()}
     window.addEventListener('focus',sync);window.addEventListener('storage',storage)
@@ -74,7 +84,7 @@ function GameSession({saveKey,leave,local,session,recovery,onRecovered}:{saveKey
   async function act(command:Command) {
     if(pending.current || !snapshot) return
     pending.current=true;setBusy(true);setError('')
-    try {const next=await exchange(local,{version:snapshot.version,id:actionId(),command},saveKey);accept(next);if(next.replay)setReplay(next.replay);if(command.type==='create'||command.type==='import')setShowCreate(false)}
+    try {const next=await exchange(local,{version:snapshot.version,id:actionId(),command},saveKey);accept(next);if(next.replay)setReplay(next.replay);if(command.type==='create'||command.type==='import')setShowCreate(false);return next.hero}
     catch(e){if(e instanceof Changed)accept(e.snapshot);setError(e instanceof Error?e.message:'A művelet nem sikerült.');if(!(e instanceof Changed)){try {accept(await exchange(local,{read:true},saveKey))}catch{/* Keep the last confirmed state visible. */}}}
     finally{pending.current=false;setBusy(false)}
   }
@@ -107,12 +117,12 @@ function GameSession({saveKey,leave,local,session,recovery,onRecovered}:{saveKey
         <div className={'columns '+(place==='town'?'home':'')}><div className="main-column">
         {place==='town'?<TownMap open={open} hero={h} now={now}/>
         :<>
-          {h?<fieldset disabled={busy} className="actions">{place==='profile'?<>{bagOrigin && <button onClick={()=>open(bagOrigin)}>← Vissza ide · {places[bagOrigin][0]}</button>}<Profile {...props}/></>:place==='tavern'?<Tavern {...props}/>:place==='arena'?<Arena {...props} review={setReplay} practice={()=>setReplay(practice())}/>:place==='dungeon'?<Dungeon {...props}/>:place==='mine'?<Mine {...props}/>:place==='casino'?<Casino {...props}/>:place==='district'?<DistrictView {...props}/>:<Merchant {...props} shop={place}/>}</fieldset>
+          {h?<fieldset disabled={busy} className="actions">{place==='profile'?<>{bagOrigin && <button onClick={()=>open(bagOrigin)}>← Vissza ide · {places[bagOrigin][0]}</button>}<Profile {...props}/></>:place==='tavern'?<Tavern {...props}/>:place==='arena'?<Arena {...props} review={setReplay} practice={()=>setReplay(practice())}/>:place==='dungeon'?<Dungeon {...props}/>:place==='mine'?<Mine {...props}/>:place==='casino'?<Suspense fallback={<p>Az asztal előkészítése…</p>}><Casino {...props}/></Suspense>:place==='district'?<DistrictView {...props}/>:<Merchant {...props} shop={place}/>}</fieldset>
           :<section className="panel visitor"><h2>{place==='profile'?'A hősöd':places[place][0]}</h2><p>{descriptions[place]??'A kalandorod itt folytathatja az útját.'}</p><button className="primary" onClick={()=>setShowCreate(true)}>{writable?'Hős létrehozása':'Belépés a játékba'}</button></section>}</>}
         </div><aside className="journal">
         <section className="hero-card"><div className="side-label">Karakterlap</div>{h?<><Avatar look={h.look} size={80}/><h2>{h.name}</h2><p>{h.cls} · {h.lvl}. szint</p><progress value={h.xp} max={xpNeeded(h.lvl)} aria-label="Szintlépés"/><small>{h.xp} / {xpNeeded(h.lvl)} XP</small><button onClick={()=>open('profile')}>Felszerelés és edzés</button></>:<><div className="portrait-fan" aria-hidden="true">{[2,1,3].map(id=><img alt="" key={id} src={castImage('portraits/'+id+'.png')}/>)}</div><h2>Új kalandor</h2><p>Válassz kasztot, és nevezd el a hősödet.</p><button className="primary" disabled={writable&&!snapshot} onClick={()=>setShowCreate(true)}>{writable?'Hős létrehozása':'Belépés a játékba'}</button></>}</section>
         <section className="journal-entry"><div className="side-label"><Icon id="dungeon" size={16}/> Kalandnapló</div><h3>{h?.trip?'Úton a hősöd':h?.floors===10?'A pince felszabadult':'A Pecsétpince kulcsa'}</h3><p>{h?.trip?'Az expedíció folytatható. Teljesített tisztások: '+h.trip.step+'/10.':h?.key?'Megtisztított emeletek: '+h.floors+'/10.':'Érd el a 10. szintet és fejezz be egy expedíciót a kulcsért.'}</p><button className="text-button" onClick={()=>open(h?.trip?'tavern':'dungeon')}>{h?.trip?'Vissza az útra':'A pince megnyitása'}</button></section>
-        {h&&<section className="journal-entry" role="status"><div className="side-label">Legutóbbi esemény</div><p>{h.note}</p></section>}
+        {h&&place!=="casino"&&<section className="journal-entry" role="status"><div className="side-label">Legutóbbi esemény</div><p>{h.note}</p></section>}
         </aside></div>
       </main>
     </div>

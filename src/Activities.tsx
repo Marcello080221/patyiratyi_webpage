@@ -3,13 +3,12 @@ import { useState } from 'react'
 import { type Replay, guilds, mineralWeekend, forgeCost, type Hero, type Command, minute, capacity, attrNames, slots, attributes, slotNames, saleValue, potionPrices, trainCost, total, type Shop, type Item } from '../supabase/functions/_shared/model'
 import { archiveGuards, nextRegion, secondLeg, tripRegion, settlement, bosses, dungeonEnemy, encounter, regions } from '../supabase/functions/_shared/content'
 import { fighter } from '../supabase/functions/_shared/combat'
-import { mounts, travelFactor, prizes, resources } from '../supabase/functions/_shared/city'
-import { cardValue } from '../supabase/functions/_shared/engine'
+import { mounts, travelFactor, resources } from '../supabase/functions/_shared/city'
 import { ItemArt, GemArt } from './Places'
 import { Comparison, ItemDetails } from './ItemDetails'
 import { art, gemNames } from './art'
 import { castImage } from './cast'
-import Avatar from './Avatar'
+import Avatar, { Wardrobe } from './Avatar'
 import type { Standing } from '../supabase/functions/_shared/model'
 
 type Props = {h: Hero; now: number; act: (cmd: Command) => void}
@@ -168,6 +167,7 @@ export function Merchant({h, now, act, shop,manageBag}: Props & {shop: Shop;mana
   </section>
 }
 export function Profile({h, now, act}: Props) {
+  const [draft,setDraft]=useState(h.look)
   const [filter,setFilter]=useState('')
   const [sort,setSort]=useState('default')
   const bag=h.inv.filter(it=>!filter||it.slot===filter)
@@ -175,6 +175,10 @@ export function Profile({h, now, act}: Props) {
   if(sort==='rarity')bag.sort((a,b)=>b.rarity-a.rarity)
   const f = fighter(h,now)
   return <section className="panel"><div className="loadout"><div className="profile-id"><Avatar look={h.look} size={116}/><div><h2>{h.name}</h2><p>{h.cls} · {h.lvl}. szint</p></div><div className="metrics"><b>{f.hp} ÉP</b><b>{Math.round(f.atk)} sebzés</b><b>{Math.round(f.armor*100)}% páncél</b></div></div>
+    <details><summary>Külsőváltás</summary>
+      <Wardrobe look={draft} change={setDraft}/>
+      <button disabled={!draft.pixel} onClick={()=>act({type:'appearance',look:draft})}>Külső mentése</button>
+    </details>
     <div className="equipment-slots">{slots.filter(s=>s!=='shield'||h.cls==='Harcos').map(s=>{const it=h.eq[s];return <div className="equipment-slot" key={s}><small>{slotNames[s]}</small>{it?<><ItemArt it={it} size={48}/><strong>{it.name}</strong></>:<span>Üres</span>}</div>})}</div></div>
     {h.cls==='Árnypenge' && <div className="ledger"><strong>Második penge</strong>
       {h.eq.offhand?<ItemDetails item={h.eq.offhand}/>:<span>A főfegyver erejével támadsz kétszer.</span>}
@@ -193,14 +197,3 @@ export function Profile({h, now, act}: Props) {
 export function Mine({h,act}: Props) { return <section className="panel"><div className="section-title"><h2>Drágakőbánya</h2><span>{h.mine}. szint</span></div><progress value={h.mine} max={100} aria-label="Bányamélység"/>
     <p>{mineralWeekend(h.day)?'Kristályhétvége · ma 80% a drágakő esélye.':'Drágakő esélye 60%, hétvégén 80%.'} A kő +{1+Math.ceil(h.mine/2)}–{3*(1+Math.ceil(h.mine/2))} pontot ad a jelölt tulajdonsághoz. A fekete gyémánt mind az ötöt növeli.</p>
     <p>Az ásás aranyat és tapasztalatot ad. A mély járatban troll őrzi a lelőhelyet.</p><div className="row"><button disabled={h.thirst<5} onClick={() => act({type:'dig'})}>Ásás · 5 kalandvágy</button><button disabled={h.thirst<5} onClick={() => act({type:'deep'})}>Mély járat · 5 kalandvágy</button><button disabled={h.mine>=100 || h.gold<h.mine*250} onClick={() => act({type:'mineUp'})}>Bővítés · {h.mine*250} arany</button></div></section>}
-export function Casino({h,act}: Props) {
-  const [bet,setBet]=useState(10); const g=h.cards
-  const [spinDay,setSpinDay]=useState('')
-  const wheel=h.district?.wheel
-  const spun=wheel?.day===h.day
-  const faces=(cards:number[]) => cards.map((c,i) => <b className="playing-card" key={i}>{c===1?'Á':c>10?['J','Q','K'][c-11]:String(c)}</b>)
-  return <section className="panel"><h2>Blackjack a hátsó szobában</h2>{g && <div className="card-table"><p>Tét · {g.bet} arany · Az ász 11-et ér, ha a kéz így legfeljebb 21, különben 1-et.</p><p>Bank · {faces(g.dealer)} {g.phase==='done' && '('+cardValue(g.dealer)+')'} {g.phase==='play'?<b className="playing-card back" role="img" aria-label="Fedett banklap">?</b>:''}</p><p>Hős · {faces(g.hand)} ({cardValue(g.hand)})</p>{g.result && <strong>{g.result}</strong>}</div>}
-    {g?.phase==='play'? <div className="row"><button onClick={() => act({type:'hit'})}>Húzok</button><button onClick={() => act({type:'stand'})}>Megállok</button></div>:<div className="row"><label>Tét aranyban<input type="number" min={1} max={Math.min(h.gold,1000000)} value={bet} onChange={e=>setBet(Number(e.target.value))}/></label><button disabled={!Number.isInteger(bet)||bet<1||bet>Math.min(h.gold,1000000)} onClick={() => act({type:'deal',bet})}>Osztás</button></div>}
-    <article className="wheel"><div className={spun&&spinDay===h.day?'dial spinning':'dial'} key={spun?wheel.day:'idle'} style={{transform:'rotate('+(spun?1080-wheel.index*60:0)+'deg)'}}>{prizes.map((value,i)=><b key={i} className={spun&&wheel.index===i?'winning':''} style={{transform:'rotate('+i*60+'deg) translateY(-46px)'}}>{value}</b>)}</div>
-    <div><h3>Szerencsekerék</h3><p aria-live="polite">{spun?'Mai nyereményed '+prizes[wheel.index]+' arany.':'Naponta egy ingyenes pörgetés.'}</p><button disabled={spun} onClick={()=>{setSpinDay(h.day);act({type:'wheel',day:h.day})}}>Pörgetés</button></div></article></section>
-}

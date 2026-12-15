@@ -1,7 +1,7 @@
 import { guilds, mineralWeekend, forgeCost, capacity, integer, minute, potionPrices, requireRule as check, xpNeeded, trainCost, saleValue, attributes, slots, type Attribute, type Command, type Hero, type Item, type Random, type Replay, type Expedition, type Enemy } from './model.ts'
 import { archiveGuards, nextRegion, tripRegion, settlement, dungeonEnemy, encounter, enemy, item, offers, regions, rivals, shopStock } from './content.ts'
 import { fight, fighter } from './combat.ts'
-import { importHero, newHero, refreshDay } from './hero.ts'
+import { lookOf, importHero, newHero, refreshDay } from './hero.ts'
 import { travelFactor, prizes, cityCommand, district } from './city.ts'
 
 function at<T>(arr: T[], index: number) {
@@ -79,6 +79,10 @@ export function applyCommand(saved: Hero | null, cmd: Command, now: number, rng:
     return replay.won
   }
   switch (cmd.type) {
+    case 'appearance':
+      h.look=lookOf(cmd.look)
+      h.note='Az új külsőt elmentettük.'
+      break
     case 'guild': {
       check(h.league && !h.imported && !h.league.guild && guilds.includes(cmd.name),'A céhbe most nem léphetsz be.')
       h.league.guild=cmd.name

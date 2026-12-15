@@ -314,16 +314,16 @@ test('műhely, levéltár, griff, építés és napi kerék',async({page},info)=
   await openPlace(page,'Kártyaszoba')
   await page.getByRole('button',{name:'Pörgetés'}).click()
   await expect(page.locator('.wheel button')).toBeDisabled()
-  await page.locator('.dial.spinning').evaluate(el=>Promise.all(el.getAnimations().map(anim=>anim.finished)).then(()=>true))
+  await expect(page.locator('.wheel p')).toContainText('Mai nyereményed')
   const winner=page.locator('.dial .winning')
   await expect(page.locator('.wheel p')).toContainText(' '+await winner.innerText()+' arany')
   // Rotating the square bounding box changes its height but preserves its centre.
   const offset=await winner.evaluate(el=>{
     const label=el.getBoundingClientRect(), dial=el.parentElement!.getBoundingClientRect()
-    return {x:label.x+label.width/2-dial.x-dial.width/2,y:label.y+label.height/2-dial.y-dial.height/2}
+    return {x:label.x+label.width/2-dial.x-dial.width/2,y:label.y+label.height/2-dial.y-dial.height/2,radius:46*Number(getComputedStyle(el.parentElement!).zoom)}
   })
   expect(Math.abs(offset.x)).toBeLessThan(1)
-  expect(Math.abs(offset.y+46)).toBeLessThan(1)
+  expect(Math.abs(offset.y+offset.radius)).toBeLessThan(1)
   await capture('.wheel','kerek')
 })
 

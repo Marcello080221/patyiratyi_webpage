@@ -1,0 +1,63 @@
+.pixel-hero{position:relative;display:inline-block;vertical-align:middle;flex:none;isolation:isolate;background:radial-gradient(ellipse at 50% 35%,#59866f,#123a36);border-radius:8%;box-shadow:0 0 0 2px #c69552,0 5px 12px #100d1026}
+.pixel-hero img,.hero-card .pixel-hero img,.creator .pixel-hero img{position:absolute;inset:0;width:100%;height:100%;border:0;image-rendering:pixelated;object-fit:contain}
+@media(prefers-reduced-motion:reduce){.duel-figure g[style]{transform:translate(30px,-3px) scale(2.15)}}
+.duel-id .pixel-hero{width:26px!important;height:26px!important}
+.wardrobe{display:flex;align-items:center;justify-content:center;gap:18px;padding:12px 0}
+.wardrobe>div{flex:1;max-width:230px}
+.wardrobe .opt{margin:4px 0;gap:3px}
+.wardrobe button{font-size:20px;min-width:36px;min-height:40px;padding:2px!important}
+.world .panel,.paper-dialog{border:1px solid #bd985e;box-shadow:0 12px 35px #0e171c50,inset 0 0 0 4px #fff3,inset 0 0 0 5px #8e65352e}
+.world button:focus-visible,dialog button:focus-visible{outline:3px solid #e08437;outline-offset:3px}
+.world .panel button:not(:disabled):active{translate:0 2px}
+.world .room-back{background:#153b35;color:#fff4d7;border:1px solid #b68b53;opacity:1}
+.panel.casino{padding:clamp(8px,2vw,24px);background:#142625;color:#fff0c7;container-type:inline-size}
+.felt{position:relative;overflow:hidden;text-align:center;padding:18px 4px 22px;background:radial-gradient(ellipse at 50% 40%,#23745a,#0d493b 63%,#052822);border:7px solid #583926;outline:1px solid #e1b870;border-radius:20px 20px 44% 44% / 20px 20px 14% 14%;box-shadow:inset 0 0 0 2px #cc9758,inset 0 0 36px #001c16,0 7px 10px #0006}
+.felt:before{content:'';position:absolute;inset:9px;border:1px solid #e3c58766;border-radius:inherit;pointer-events:none}
+.casino .felt h2,.casino .wheel h3,.casino .wheel p{color:#ffe1a0;margin:4px}
+.shoe,.paper-card{width:clamp(43px,11cqw,76px);aspect-ratio:5/7;border-radius:6px;box-shadow:0 4px 6px #04181585}
+.shoe,.paper-card.reverse{background:repeating-conic-gradient(#642832 0 25%,#983f42 0 50%) 0/9px 9px;border:3px solid #fff4d7;outline:1px solid #bf8d56;outline-offset:-6px}
+.shoe{position:absolute;right:6%;top:7%;transform:rotate(12deg) scale(.8);box-shadow:2px 3px #8a795e,3px 6px ivory,5px 8px #0006}
+.hand{padding:4px;position:relative}
+.spread{display:flex;justify-content:center;align-items:center;min-height:clamp(72px,17cqw,119px);padding:4px}
+.paper-card{position:relative;display:grid;place-items:center;flex:none;background:#fff9e8;color:#232132;font:bold clamp(18px,4cqw,32px) Georgia;}
+.paper-card+.paper-card{margin-left:-5px}
+.spread:has(:nth-child(5)) .paper-card+.paper-card{margin-left:-5cqw}
+.spread:has(:nth-child(8)){justify-content:flex-start;overflow:auto}
+.paper-card.red{color:#ae2937}
+.paper-card b{position:absolute;top:3px;left:4px;font-size:.57em}
+.paper-card b:last-child{inset:auto 4px 3px auto;transform:rotate(180deg)}
+.dealing .paper-card.turned{animation:uncover .28s ease-out}
+.bet-line,.stakes{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;padding:12px 0;border:0;min-width:0;margin:0}
+.bet-line{margin:5px auto;width:85%;border-block:1px solid #f1c26470}
+.stakes label{max-width:120px;color:#fff4d3}
+.casino .chip{display:inline-grid;place-items:center;min-width:43px;min-height:43px;padding:4px;border-radius:50%;border:4px dashed #fff0bf;background:#9c3332;color:white;box-shadow:0 3px #632428,inset 0 0 0 1px #ffdb8a}
+.casino .chip[aria-pressed=true]{outline:2px solid #ffc968;outline-offset:3px}
+.felt .chip{animation:placeChip .3s ease-out}
+.felt .paid{animation:cashout .5s ease-in both}
+.casino .wheel{background:radial-gradient(ellipse,#44333a,#211e29);gap:26px;padding:26px 8px;text-align:center}
+.wheel-frame{position:relative;display:grid;place-items:center;width:clamp(214px,46cqw,308px);aspect-ratio:1;border:8px ridge #ce944c;border-radius:50%;background:repeating-conic-gradient(#ffdf87 0deg 1deg,#633718 1deg 10deg);box-shadow:0 9px 20px #0009,inset 0 0 12px #220f14}
+.wheel-frame:before{content:'';position:absolute;z-index:2;top:-16px;border-inline:14px solid transparent;border-top:36px solid #ffdc7c;filter:drop-shadow(0 3px 2px #351212)}
+.casino .dial{zoom:1.35}
+@container (min-width:570px){.casino .dial{zoom:1.75}}
+.casino .dial:before{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:radial-gradient(circle at 30% 20%,#ffffc8,#bc7b31 60%,#412417);font-size:22px;color:#603020;box-shadow:0 3px 5px #0007}
+.casino .dial.spinning{animation:spinPrize 3.2s cubic-bezier(.17,.48,.12,1)}
+.casino .spinning .winning{outline:none}
+.casino .bet-line small{color:#fff1cf}
+.casino .bank-wins{--cash-y:-85px}
+.wardrobe .pixel-hero img{border-radius:0}
+@media(prefers-reduced-motion:no-preference){
+ .wheel-frame:has(.spinning):before{transform-origin:top;animation:pin .11s ease-in-out 23}
+}
+@keyframes pin{50%{transform:rotate(14deg)}}
+@keyframes uncover{from{transform:perspective(280px) rotateY(90deg)}}
+@keyframes placeChip{from{transform:translateY(90px)}}
+@keyframes cashout{to{transform:translateY(var(--cash-y,80px));opacity:0}}
+@media(max-width:600px){
+ .wardrobe .pixel-hero{width:96px!important;height:96px!important}
+ .room .hero-card{padding:6px 10px;gap:6px}
+ .room .hero-card .pixel-hero{width:40px!important;height:40px!important}
+ .room .page-title{margin-bottom:8px}
+ .room .hero-card button{font-size:.8rem;padding:6px}
+ .room-casino .hero-card{display:none}
+}
+@media(prefers-reduced-motion:reduce){.paper-card,.felt .chip,.casino .dial.spinning{animation:none}}

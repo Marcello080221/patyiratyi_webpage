@@ -1,11 +1,11 @@
 import { useState } from 'react'
 
-import { img, art } from './art'
+import { img, art, pixelLayers } from './art'
 import { attrNames, mainAttr, classes, classText, defaultLook, type HeroClass, type Look } from '../supabase/functions/_shared/model'
 
 const SKIN = ['#f5d0b0', '#e0a878', '#b9774a', '#8a5233', '#f2c7c0']
 const HAIRC = ['#2b1a0e', '#7a4a22', '#d9a441', '#b3321f', '#cfcfcf']
-const OPTS: [keyof Look, string, number, string[]?][] = [
+const OPTS: [keyof Omit<Look,'pixel'>, string, number, string[]?][] = [
   ['portrait', 'Portré', 15, ['Rajzolt', ...Array.from({ length: 14 }, (_, i) => `Portré ${i + 1}`)]],
   ['skin', 'Arc', 5],
   ['hair', 'Haj', 4, ['Kopasz', 'Rövid', 'Hosszú', 'Tüskés']],
@@ -19,6 +19,12 @@ const ornaments = [
   {name:'Vándorjelvény', icon:'charm'}, {name:'Smaragdcsat', icon:'ring'},
 ]
 export default function Avatar({ look = defaultLook, size = 96 }: { look?: Look; size?: number }) {
+  if(look.pixel){
+    return <span className="pixel-hero" style={{width:size,height:size}} role="img" aria-label="Hősportré">
+      {pixelLayers(look.pixel).map(layer=>
+        <img key={layer} alt="" src={import.meta.env.BASE_URL+'art/pixel/'+layer+'.png'}/>)}
+    </span>
+  }
   if (look.portrait >= 15) return <span className="painted-hero" style={{width:size,height:size}}>
     <img src={art('hero-'+look.portrait)} alt="Karakter portré"/>
     {look.hat>0 && <img className="brooch" src={art('brooch-'+ornaments[look.hat].icon)} alt={ornaments[look.hat].name}/>}
@@ -51,11 +57,28 @@ export default function Avatar({ look = defaultLook, size = 96 }: { look?: Look;
   )
 }
 
+const initialPixel={version:1 as const,face:0,hair:1,coat:3}
+export function Wardrobe({look,change}:{look:Look;change:(next:Look)=>void}){
+  const pixel=look.pixel ?? initialPixel
+  return <div className="wardrobe">
+    <Avatar look={{...look,pixel}} size={128}/>
+    <div>{(['face','hair','coat'] as const).map(key=>{
+      const label={face:'Arc',hair:'Haj',coat:'Ruha'}[key]
+      const count=key==='face'?6:12
+      const step=(delta:number)=>change({...look,pixel:{...pixel,[key]:(pixel[key]+delta+count)%count}})
+      return <div className="opt" key={key}>
+        <button aria-label={label+' vissza'} onClick={()=>step(-1)}>‹</button>
+        <span>{label} {pixel[key]+1}</span>
+        <button aria-label={label+' tovább'} onClick={()=>step(1)}>›</button>
+      </div>
+    })}</div>
+  </div>
+}
 export function Creator({ onCreate, busy }: { onCreate: (name: string, cls: HeroClass, look: Look) => void; busy: boolean }) {
   const [name, setName] = useState('')
   const [cls, setCls] = useState<HeroClass>('Harcos')
-  const [look, setLook] = useState<Look>({...defaultLook, portrait:15})
-  const step = (k: keyof Look, n: number, d: number) => setLook({ ...look, [k]: (look[k] + d + n) % n })
+  const [look, setLook] = useState<Look>({...defaultLook, pixel:initialPixel})
+  const step = (k: keyof Omit<Look,'pixel'>, n: number, d: number) => setLook({ ...look, [k]: (look[k] + d + n) % n })
   return (
     <div className="creator">
       <h2>Karakteralkotás</h2>
@@ -66,6 +89,8 @@ export function Creator({ onCreate, busy }: { onCreate: (name: string, cls: Hero
       </div>
       <p aria-live="polite"><strong>{cls} · {attrNames[mainAttr[cls]]}</strong> · {classText[cls]}</p>
       <h3>2. Megjelenés</h3>
+      <button onClick={()=>setLook({...look,pixel:look.pixel?undefined:initialPixel})}>{look.pixel?'Festett és klasszikus portrék':'Pixelhős szerkesztése'}</button>
+      {look.pixel?<Wardrobe look={look} change={setLook}/>:<>
       <div className="creator-id"><Avatar look={look} size={112} /><strong>{cls} · {attrNames[mainAttr[cls]]}</strong></div>
             <div className="appearance-bar"><button aria-label="Előző megjelenés" onClick={()=>setLook({...look,portrait:15+(look.portrait-15+15+16)%16})}>‹</button>
         <strong>Megjelenés</strong><button aria-label="Következő megjelenés" onClick={()=>setLook({...look,portrait:15+(Math.max(14,look.portrait)-14)%16})}>›</button>
@@ -83,6 +108,7 @@ export function Creator({ onCreate, busy }: { onCreate: (name: string, cls: Hero
           <button onClick={() => step(k, n, 1)} aria-label={`${label} következő`}>▶</button>
         </div>
       ))}</details>
+      </>}
       <h3>3. Név</h3>
       <label>A hős neve<input placeholder="Karaktered neve" value={name} maxLength={32} onChange={e => setName(e.target.value)} /></label>
       <button className="primary" disabled={!name.trim() || busy} onClick={() => onCreate(name, cls, look)}>Kaland indítása</button>

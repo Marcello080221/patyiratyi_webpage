@@ -1,0 +1,59 @@
+[
+  {
+    "width": 360,
+    "lcp": 432,
+    "cls": 0,
+    "long": 1,
+    "requests": 4,
+    "bytes": 622445,
+    "js": 119093
+  },
+  {
+    "width": 360,
+    "lcp": 288,
+    "cls": 0,
+    "long": 0,
+    "requests": 4,
+    "bytes": 622445,
+    "js": 119093
+  },
+  {
+    "width": 360,
+    "lcp": 288,
+    "cls": 0,
+    "long": 0,
+    "requests": 4,
+    "bytes": 622445,
+    "js": 119093
+  },
+  {
+    "width": 390,
+    "lcp": 304,
+    "cls": 0,
+    "long": 0,
+    "requests": 4,
+    "bytes": 622445,
+    "js": 119093
+  },
+  {
+    "width": 390,
+    "lcp": 288,
+    "cls": 0,
+    "long": 0,
+    "requests": 4,
+    "bytes": 622445,
+    "js": 119093
+  },
+  {
+    "width": 390,
+    "lcp": 300,
+    "cls": 0,
+    "long": 0,
+    "requests": 4,
+    "bytes": 622445,
+    "js": 119093
+  },
+  {
+    "battleP95": 10.100000000000136
+  }
+]

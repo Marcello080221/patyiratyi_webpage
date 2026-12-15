@@ -8,6 +8,18 @@ import {timeline} from '../src/battleTimeline.ts'
 const now=Date.parse('2026-12-14T20:00:00Z')
 const create=(cls='Árnypenge')=>applyCommand(null,{type:'create',name:cls,cls,look:defaultLook},now,seeded(10)).hero
 const run=(h,command,time=now)=>applyCommand(h,command,time,seeded(71)).hero
+test('a régi hős új rétegeket kap, a korábbi harc a régi megjelenést őrzi',()=>{
+  const hero=run(create(),{type:'arena',index:0})
+  const pixel={version:1,face:5,hair:11,coat:11}
+  const change=part=>run(hero,{type:'appearance',look:{...hero.look,pixel:{...pixel,...part}}})
+  const updated=change({})
+  assert.deepEqual(updated.look.pixel,pixel)
+  assert.deepEqual(updated.lastArena.look,hero.look)
+  assert.throws(()=>change({hair:12}))
+  assert.throws(()=>change({face:-1}))
+  assert.throws(()=>change({coat:1.5}))
+  assert.throws(()=>change({version:2}))
+})
 test('két penge, külön védekezés, azonos kör, azonnali kiütés',()=>{
   const blade=fighter(create(),now)
   const target=fighter(create('Harcos'),now)

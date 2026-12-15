@@ -18,9 +18,18 @@ function label(value: unknown, max: number) {
   requireRule(typeof value === 'string' && value.trim().length > 0 && value.trim().length <= max, 'Adj meg egy érvényes nevet.')
   return value.trim()
 }
-function lookOf(value: unknown): Look {
+export function lookOf(value: unknown): Look {
   const obj = rec(value ?? defaultLook)
-  return Object.fromEntries(Object.entries(lookLimits).map(([k, limit]) => [k, num(obj[k] ?? defaultLook[k as keyof Look], 0, limit)])) as Look
+  const look: Look={...defaultLook}
+  for(const key of Object.keys(lookLimits) as (keyof typeof lookLimits)[]){
+    look[key]=num(obj[key] ?? defaultLook[key],0,lookLimits[key])
+  }
+  if(obj.pixel!==undefined){
+    const pixel=rec(obj.pixel)
+    requireRule(pixel.version===1,'Ismeretlen portréverzió.')
+    look.pixel={version:1,face:num(pixel.face,0,5),hair:num(pixel.hair,0,11),coat:num(pixel.coat,0,11)}
+  }
+  return look
 }
 function attribute(v: unknown) {
   requireRule(attributes.includes(v as Attribute), 'Ismeretlen tulajdonság.')

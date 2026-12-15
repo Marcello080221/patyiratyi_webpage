@@ -1,5 +1,8 @@
 Pecsétváros · Szereplők és szörnyek
 
+Az art/pixel könyvtár 32×32-es arc-, haj- és ruharétegei a projekthez
+készült saját rajzok. Újragenerálásuk forrása a scripts/portraits.mjs.
+
 Festett hősportrék: public/art/hero-15.webp – hero-30.webp.
 Pixelportrék: public/img/portraits/.
 A játék a szörnyek képeit a public/img/monsters/ készletből választja.
