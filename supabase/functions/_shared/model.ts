@@ -37,7 +37,7 @@ export type Gem = { t: Attribute | 'all'; lv: number; size: number }
 export type Item = { rank?: number; id: string; name: string; slot: Slot; rarity: number; atk: number; def: number; price: number; socket?: Gem; bonus?: {attr: Attribute; value: number}; art?: 'epic' }
 export type Offer = { region: number; cost: number; wait: number }
 export type Expedition = { version?: 2; secondRegion?: number; firstClues?: number; offer: Offer; seed: number; step: number; heroism: number; clues: number; stage: 'trail' | 'battle' | 'loot' | 'rest' | 'finish'; until: number; loot: Item; midLoot?: boolean }
-export type Enemy = { name: string; cls: HeroClass; lvl: number; hp: number; atk: number; armor: number; luck: number; shield: boolean; sprite: string }
+export type Enemy = { weapon?:Item|null; offhand?:Item; name: string; cls: HeroClass; lvl: number; hp: number; atk: number; armor: number; luck: number; shield: boolean; sprite: string }
 export type Hit = { round?: number; blade?: 1|2; who: 'p' | 'e'; dmg: number; kind: 'hit' | 'crit' | 'block' | 'dodge'; ph: number; eh: number
   states?: Partial<Record<'p'|'e',string>>; move?:string; blockHeal?:number
 }

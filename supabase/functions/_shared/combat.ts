@@ -10,7 +10,7 @@ export function fighter(hero: Hero, now: number): Enemy {
   const health = 30 + (total(hero, 'con', now) + hero.lvl * 2) * hpFactor[attr]
   const main = hero.eq.weapon?.atk ?? 0
   const weapon = hero.cls === 'Árnypenge' && hero.eq.offhand ? (main + hero.eq.offhand.atk) / 2 : main
-  return { name: hero.name, lvl: hero.lvl, cls: hero.cls, sprite: '', shield: !!hero.eq.shield,
+  return { weapon:hero.eq.weapon ?? null, offhand:hero.eq.offhand, name: hero.name, lvl: hero.lvl, cls: hero.cls, sprite: '', shield: !!hero.eq.shield,
     hp: Math.round(health * (hero.cls === 'Sárkányőr' ? 1.3 : 1)),
     atk: (4 + total(hero, attr, now) * .75 + weapon + hero.lvl * 1.5) * attackFactor[attr],
     armor: Math.min(armorCap[attr], equipment.reduce((n, it) => n + it.def, 0) / (60 + hero.lvl * 5)),

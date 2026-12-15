@@ -1,6 +1,6 @@
 import { tripRegion } from '../supabase/functions/_shared/content'
 import { practice } from './battleTimeline'
-import { credits as creditPaths, regionScene } from './sceneAssets'
+import { credits as creditPaths, regionScene, seasonLabels } from './sceneAssets'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { dayKey, xpNeeded, type Command, type Snapshot, type Replay } from '../supabase/functions/_shared/model'
@@ -8,7 +8,6 @@ import { importHero } from '../supabase/functions/_shared/hero'
 import { seeded } from '../supabase/functions/_shared/model'
 import { cloud, actionId, exchange, Changed, legacyKey, previewKey } from './session'
 import { art } from './art'
-import { castImage } from './cast'
 import Avatar, { Creator } from './Avatar'
 import Account from './Account'
 import Battle from './Battle'
@@ -35,6 +34,10 @@ function GameSession({saveKey,leave,local,session,recovery,onRecovered}:{saveKey
   const [place,setPlace]=useState<Place>('town')
   const [showCreate,setShowCreate]=useState(!local && !session)
   const [mobileNav,setMobileNav]=useState(false)
+  const [season,setSeason]=useState(()=>{
+    const saved=seasonLabels.indexOf(sessionStorage.getItem('townSeason')??'')
+    return saved>=0?saved:Math.floor(((new Date().getMonth()+1)%12)/3)
+  })
   const [bagOrigin,setBagOrigin]=useState<Place|null>(null)
   const [busy,setBusy]=useState(false)
   const [error,setError]=useState('')
@@ -100,30 +103,39 @@ function GameSession({saveKey,leave,local,session,recovery,onRecovered}:{saveKey
   const resource=(id:'coin'|'thirst'|'mushroom',value:number|string,label:string)=><span className={'resource '+id} title={label} aria-label={label+' '+value}><Icon id={id} size={16}/>{value}</span>
   const pageTitle=place==='town'?'Várostérkép':places[place][0]
   const sceneArt=place==='tavern'&&h?.trip?regionScene(tripRegion(h.trip)):places[place][1]
-  return <div className={place==="town" ? "world" : "world room room-"+place}>
-    <header className="mast"><button className="mobile-menu" aria-label="Helyszínek menü" aria-expanded={mobileNav} onClick={()=>setMobileNav(!mobileNav)}><Icon id="menu"/></button>
-      <button className="wordmark" onClick={()=>open('town')}><span><Icon id="seal" size={29}/></span>Pecsétváros</button>
-      <div className="mast-right">{h && <div className="resources">{resource('coin',h.gold,'Arany')}{resource('mushroom',h.mushrooms,'Gomba')}{resource('thirst',h.thirst,'Kalandvágy')}</div>}
+  const sessionActions=(<div className="mast-right">{h && <div className="resources">{resource('coin',h.gold,'Arany')}{resource('mushroom',h.mushrooms,'Gomba')}{resource('thirst',h.thirst,'Kalandvágy')}</div>}
       <button disabled={busy} onClick={leave}>Kilépés</button><span className="save-label">{local?'Helyi mentés':session?'Fiókos mentés':'Vendég'}</span>
-      {document.fullscreenEnabled && <button className="icon-btn" onClick={toggleFullscreen} title={fullscreen?'Kilépés a teljes képernyőből':'Teljes képernyő'} aria-label={fullscreen?'Kilépés a teljes képernyőből':'Teljes képernyő'}><Icon id="expand"/></button>}</div>
-    </header>
+      {document.fullscreenEnabled && <button className="icon-btn" onClick={toggleFullscreen} title={fullscreen?'Kilépés a teljes képernyőből':'Teljes képernyő'} aria-label={fullscreen?'Kilépés a teljes képernyőből':'Teljes képernyő'}><Icon id="expand"/></button>}</div>)
+  return <div className={place==="town" ? "world atlas" : "world room room-"+place}>
+    {place==='town' && <div className="corner">
+      <button className="corner-face" disabled={writable&&!snapshot} onClick={()=>h?open('profile'):setShowCreate(true)} aria-label={h?'Karakterlap':writable?'Hős létrehozása':'Belépés a játékba'}>
+        {h?<Avatar look={h.look} size={96}/>:<Icon id="profile" size={44}/>}
+      </button>
+      {h?<button className="identity" onClick={()=>open('profile')}><h2>{h.name}</h2><small>{h.lvl}. szint · {h.cls}</small></button>:<span>Új hős</span>}
+    </div>}
+    {place==='town' && <button className="mobile-menu atlas-menu" aria-label="Helyszínek menü" aria-expanded={mobileNav} onClick={()=>setMobileNav(!mobileNav)}><Icon id="menu"/></button>}
+    {place!=='town' && <header className="mast"><button className="mobile-menu" aria-label="Helyszínek menü" aria-expanded={mobileNav} onClick={()=>setMobileNav(!mobileNav)}><Icon id="menu"/></button>
+      <button className="wordmark" onClick={()=>open('town')}><span><Icon id="seal" size={29}/></span>Pecsétváros</button>
+      {sessionActions}
+    </header>}
     <div className="world-body">
       <nav className={'rail '+(mobileNav?'rail-open':'')} aria-label="Helyszínek"><div className="rail-caption">Városi kalauz</div>
         {routes.map(p=><button key={p} className={'nav-link '+(p===place?'selected':'')} aria-current={p===place?'page':undefined} onClick={()=>open(p)}><Icon id={p}/><span>{places[p][0]}</span></button>)}
-        <div className="rail-bottom"><button onClick={()=>setCredits(true)}>Alkotók és források</button></div>
+        {place==='town' && <div className="season-tabs" role="group" aria-label="Évszak">
+          {seasonLabels.map((label,index)=><button key={label} aria-pressed={season===index} onClick={()=>{sessionStorage.setItem('townSeason',label);setSeason(index);setMobileNav(false)}}>{label}</button>)}
+        </div>}
+        <div className="rail-bottom">{place==='town' && sessionActions}<button onClick={()=>setCredits(true)}>Alkotók és források</button></div>
       </nav>
       <main className="workspace" style={place==="town"?undefined:{backgroundImage:"linear-gradient(0deg,#101918b5,transparent 90%),url("+art(sceneArt)+")"}}>{place!=="town" && <button className="room-back" onClick={()=>open("town")}>← Várostérkép</button>}<div className="page-title"><div><div className="crumb">Pecsétváros <span> / </span> {place==='town'?'Áttekintés':places[place][0]}</div><h1>{pageTitle}</h1></div>{!h&&<button className="mobile-start" onClick={()=>setShowCreate(true)}>{writable?'Új hős':'Belépés'}</button>}<div className="title-seal" aria-hidden="true"><Icon id={place} size={32}/></div></div>
         {error && <div className="notice error" role="alert">{error} {writable&&<button onClick={()=>void sync()}>Frissítés</button>}</div>}
         <div className={'columns '+(place==='town'?'home':'')}><div className="main-column">
-        {place==='town'?<TownMap open={open} hero={h} now={now}/>
+        {place==='town'?<TownMap open={open} season={season}/>
         :<>
           {h?<fieldset disabled={busy} className="actions">{place==='profile'?<>{bagOrigin && <button onClick={()=>open(bagOrigin)}>← Vissza ide · {places[bagOrigin][0]}</button>}<Profile {...props}/></>:place==='tavern'?<Tavern {...props}/>:place==='arena'?<Arena {...props} review={setReplay} practice={()=>setReplay(practice())}/>:place==='dungeon'?<Dungeon {...props}/>:place==='mine'?<Mine {...props}/>:place==='casino'?<Suspense fallback={<p>Az asztal előkészítése…</p>}><Casino {...props}/></Suspense>:place==='district'?<DistrictView {...props}/>:<Merchant {...props} shop={place}/>}</fieldset>
           :<section className="panel visitor"><h2>{place==='profile'?'A hősöd':places[place][0]}</h2><p>{descriptions[place]??'A kalandorod itt folytathatja az útját.'}</p><button className="primary" onClick={()=>setShowCreate(true)}>{writable?'Hős létrehozása':'Belépés a játékba'}</button></section>}</>}
-        </div><aside className="journal">
-        <section className="hero-card"><div className="side-label">Karakterlap</div>{h?<><Avatar look={h.look} size={80}/><h2>{h.name}</h2><p>{h.cls} · {h.lvl}. szint</p><progress value={h.xp} max={xpNeeded(h.lvl)} aria-label="Szintlépés"/><small>{h.xp} / {xpNeeded(h.lvl)} XP</small><button onClick={()=>open('profile')}>Felszerelés és edzés</button></>:<><div className="portrait-fan" aria-hidden="true">{[2,1,3].map(id=><img alt="" key={id} src={castImage('portraits/'+id+'.png')}/>)}</div><h2>Új kalandor</h2><p>Válassz kasztot, és nevezd el a hősödet.</p><button className="primary" disabled={writable&&!snapshot} onClick={()=>setShowCreate(true)}>{writable?'Hős létrehozása':'Belépés a játékba'}</button></>}</section>
-        <section className="journal-entry"><div className="side-label"><Icon id="dungeon" size={16}/> Kalandnapló</div><h3>{h?.trip?'Úton a hősöd':h?.floors===10?'A pince felszabadult':'A Pecsétpince kulcsa'}</h3><p>{h?.trip?'Az expedíció folytatható. Teljesített tisztások: '+h.trip.step+'/10.':h?.key?'Megtisztított emeletek: '+h.floors+'/10.':'Érd el a 10. szintet és fejezz be egy expedíciót a kulcsért.'}</p><button className="text-button" onClick={()=>open(h?.trip?'tavern':'dungeon')}>{h?.trip?'Vissza az útra':'A pince megnyitása'}</button></section>
-        {h&&place!=="casino"&&<section className="journal-entry" role="status"><div className="side-label">Legutóbbi esemény</div><p>{h.note}</p></section>}
-        </aside></div>
+        {h&&place==='profile'&&<p className="notice">{h.xp} / {xpNeeded(h.lvl)} XP · {h.lvl}. szint</p>}
+        {h&&place!=='town'&&place!=='casino'&&<p role="status" className="notice">{h.note}</p>}
+        </div></div>
       </main>
     </div>
     {(showCreate||recovery)&&<Modal title={writable?'Karakteralkotás':'Belépés'} close={()=>{setShowCreate(false);if(recovery)onRecovered()}}>

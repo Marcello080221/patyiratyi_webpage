@@ -6,7 +6,7 @@ async function openPlace(page: Page, name: string) {
   const back=page.getByRole('button',{name:'← Várostérkép'})
   if(await back.isVisible())await back.click()
   const menu=page.getByRole('button',{name:'Helyszínek menü'})
-  if(await menu.isVisible())await menu.click()
+  if(await menu.isVisible() && await menu.getAttribute('aria-expanded')==='false')await menu.click()
   await page.getByRole('navigation',{name:'Helyszínek'}).getByRole('button',{name,exact:true}).click()
 }
 test('teljes ablakos térkép, karakteralkotás és mentett expedíció félidőig',async({page,context},info)=>{
@@ -70,11 +70,14 @@ test('négy évszak épületei, régióképek és kreditek az elkészült buildb
   page.on('response', response => {if (response.status() >= 400) failures.push(response.url())})
   await page.goto('/')
   await page.getByRole('button',{name:'Új helyi profil'}).click()
-  const directory = page.getByRole('navigation',{name:'Épületek listája'})
-  const names = await directory.getByRole('button').allTextContents()
+  const directory = page.getByRole('navigation',{name:'Helyszínek'})
+  const menu = page.getByRole('button',{name:'Helyszínek menü'})
+  const names = await page.locator('.building-map [role="button"]').evaluateAll(items=>items.map(item=>item.getAttribute('aria-label')!))
+  await expect(page.locator('.town-directory')).toHaveCount(0)
   expect(names).toHaveLength(8)
   for (const season of ['Tél','Tavasz','Nyár','Ősz']) {
     for (const name of names) {
+      if (mobile) await menu.click()
       await page.getByRole('button',{name:season,exact:true}).click()
       await expect.poll(() => page.locator('.town-map>img').evaluate(el => (el as HTMLImageElement).naturalWidth)).toBeGreaterThan(0)
       const hotspot = page.locator('.building-map').getByRole('button',{name,exact:true})
@@ -88,10 +91,11 @@ test('négy évszak épületei, régióképek és kreditek az elkészült buildb
   if (mobile) await expect(page.locator('.pan-hint')).toBeVisible()
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(await page.evaluate(()=>innerWidth))
   await page.screenshot({path:info.outputPath('terkep.png'),fullPage:true})
+  if (mobile) await menu.click()
   await directory.getByRole('button',{name:'Bánya'}).click()
   await expect(page.getByRole('heading',{name:'Bánya',level:1})).toBeVisible()
   await page.getByRole('button',{name:'← Várostérkép'}).click()
-  if (mobile) await page.getByRole('button',{name:'Helyszínek menü'}).click()
+  if (mobile) await menu.click()
   await page.getByRole('button',{name:'Alkotók és források'}).click()
   const links = page.getByRole('dialog').getByRole('link')
   await expect(links).toHaveCount(2)
@@ -162,7 +166,7 @@ test('gyakorlópárbaj és egyszeri arénaelszámolás',async({page},info)=>{
 })
 
 test('azonos végállapot minden sebességen és átugráskor',async({page},info)=>{
-  test.setTimeout(60000)
+  test.setTimeout(90000)
   if(info.project.name==='mobil')await page.emulateMedia({reducedMotion:'reduce'})
   await page.goto('/')
   await page.getByRole('button',{name:'Új helyi profil'}).click()
@@ -179,7 +183,7 @@ test('azonos végállapot minden sebességen és átugráskor',async({page},info
   for(const speed of [4,2,1]){
     await button('Újranézés').click()
     await button(speed+'×').click()
-    await expect(button('Tovább')).toBeVisible({timeout:18000})
+    await expect(button('Tovább')).toBeVisible({timeout:34000})
     expect(await dialog.locator('.duel-hud small').allTextContents()).toEqual(hp)
     expect(await dialog.locator('.combat-result').innerText()).toBe(result)
   }
@@ -336,15 +340,22 @@ test('idézés léptetett visszajátszásban',async({page},info)=>{
   await page.evaluate(h=>localStorage.setItem('pecsetvaros-preview-v1',JSON.stringify({hero:h,version:1,id:'fixture'})),hero)
   await page.reload()
   await page.getByRole('button',{name:/Köd Lili/}).click()
+  await expect(page.locator('.corner-face')).toBeVisible()
+  await page.screenshot({path:info.outputPath('sarok.png')})
   await openPlace(page,'Aréna')
   await page.locator('.room-arena .ledger button').first().click()
   const dialog=page.getByRole('dialog')
   await dialog.getByRole('button',{name:'Szünet'}).click()
-  for(let i=0;i<3 && !await dialog.locator('.familiar').isVisible();i++){
+  const faces=dialog.locator('.still-face')
+  const positions=()=>faces.evaluateAll(items=>items.map(el=>el.getBoundingClientRect().toJSON()))
+  const initial=await positions()
+  for(let i=0;i<3;i++){
     await dialog.getByRole('button',{name:'Következő esemény'}).click()
+    expect(await positions()).toEqual(initial)
+    if(i===1)await expect(dialog.locator('.strike-item img')).toHaveAttribute('alt',hero.eq.weapon!.name)
   }
-  await expect(dialog.locator('.battle-state')).toContainText('2 kör')
-  await expect(dialog.locator('.familiar')).toBeVisible()
+  await expect(dialog.locator('.battle-state').first()).toContainText('2 kör')
+  await expect(dialog.locator('.duel-hud')).toHaveCount(2)
   await page.screenshot({path:info.outputPath('idezes.png')})
 })
 

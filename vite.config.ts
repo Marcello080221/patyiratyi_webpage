@@ -12,7 +12,7 @@ export default defineConfig({
     buildStart() {
       const scenes = new Set([
         ...regionScenes,
-        ...seasons.map(season => 'town-' + season),
+        ...seasons.map(season => 'valley-' + season),
         ...Object.values(places).map(([, image]) => image),
       ])
       for (const scene of scenes) accessSync(resolve('public/art', scene + '.webp'))

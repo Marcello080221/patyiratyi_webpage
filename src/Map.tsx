@@ -1,6 +1,5 @@
-import { useState } from 'react'
-import type { Hero } from '../supabase/functions/_shared/model'
-import { seasons } from './sceneAssets'
+import { useLayoutEffect, useRef } from 'react'
+import { seasons, seasonLabels } from './sceneAssets'
 import { art } from './art'
 
 import { places, type Place } from './geography'
@@ -35,25 +34,20 @@ const buildings: {id:Place; outline:string}[] = [
   {id:'district',outline:'619,50 666,36 685,9 700,22 715,2 747,5 756,23 770,12 784,38 823,46 821,63 623,66'},
   {id:'mine',outline:'33,99 64,68 108,58 148,80 156,125 132,151 68,160 40,143'},
 ]
-export function TownMap({open,hero,now}:{open:(p:Place)=>void;hero?:Hero|null;now:number}) {
-  const status: Partial<Record<Place,string>> = {
-    tavern: hero?.trip ? 'Folytatható expedíció' : undefined,
-    dungeon: hero && !hero.key && hero.floors < 10 ? 'Kulcs szükséges' : undefined,
-    district: hero?.district?.guard && hero.district.guard.end <= now ? 'Zsold átvehető' : undefined,
-  }
-  const labels = ['Tél','Tavasz','Nyár','Ősz']
-  const [season,setSeason] = useState(()=>Math.floor(((new Date().getMonth()+1)%12)/3))
-  return <section className="town-guide"><div className="season-tabs" aria-label="Évszak">{labels.map((label,i)=><button key={label} aria-pressed={i===season} onClick={()=>setSeason(i)}>{label}</button>)}</div>
-    <p className="pan-hint">↔ Húzd oldalra a térképet a többi épülethez.</p><div className="map-pan"><div className={'town-map seasonal '+seasons[season]}><img src={art('town-'+seasons[season])} alt={'Pecsétváros · '+labels[season]} fetchPriority="high"/>
-    <svg viewBox="0 0 1254 310" className="building-map" aria-label="Városi épületek">
-      {buildings.map(({id,outline})=><polygon key={id} points={outline} tabIndex={0} role="button"
+export function TownMap({open,season}:{open:(p:Place)=>void;season:number}) {
+  const pan=useRef<HTMLDivElement>(null)
+  useLayoutEffect(()=>{
+    const el=pan.current
+    if(el)el.scrollLeft=(el.scrollWidth-el.clientWidth)/2
+  },[])
+  return <section className="town-guide">
+    <p className="pan-hint">↔ Húzd oldalra a térképet a többi épülethez.</p><div ref={pan} className="map-pan"><div className={'town-map seasonal '+seasons[season]}><img src={art('valley-'+seasons[season])} alt={'Pecsétváros · '+seasonLabels[season]} fetchPriority="high"/>
+    <svg viewBox="0 0 1254 705" preserveAspectRatio="none" className="building-map" aria-label="Városi épületek">
+      {buildings.map(({id,outline})=><polygon transform={'translate(0 '+[173,181,173,170][season]+')'} key={id} points={outline} tabIndex={0} role="button"
         aria-label={places[id][0]} onClick={()=>open(id)} onKeyDown={e=>{
           if(e.key==='Enter'||e.key===' '){e.preventDefault();open(id)}
         }}><title>{places[id][0]}</title></polygon>)}
     </svg><div className="weather" aria-hidden="true">{Array.from({length:28},(_,i)=><i key={i} style={{left:(i*37%100)+'%',animationDelay:-(i*1.73)+'s',animationDuration:(5+i%6)+'s'}}/>)}</div>
-    <div className="map-labels" aria-hidden="true"><span>Fogadó</span><span>Aréna</span><span>Bánya</span></div>
     </div></div>
-    <nav className="town-directory" aria-label="Épületek listája">{buildings.map(({id})=>
-      <button key={id} onClick={()=>open(id)}><Icon id={id}/><span>{places[id][0]}{status[id] && <small>{status[id]}</small>}</span></button>
-    )}</nav></section>
+    </section>
 }

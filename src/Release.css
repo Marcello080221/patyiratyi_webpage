@@ -61,3 +61,64 @@
  .room-casino .hero-card{display:none}
 }
 @media(prefers-reduced-motion:reduce){.paper-card,.felt .chip,.casino .dial.spinning{animation:none}}
+.world .columns{display:block;max-width:1100px;margin:auto}
+.atlas{position:relative;overflow:hidden;height:100dvh}
+.atlas .world-body,.atlas .workspace,.atlas .columns,.atlas .main-column,.atlas .town-guide,.atlas .map-pan{
+ display:block;width:100%;height:100%;max-width:none;min-height:0;margin:0;padding:0
+}
+.atlas .town-map.seasonal{width:100%;min-width:0;height:100dvh;border:0;border-radius:0}
+.atlas .town-map>img{object-fit:fill}
+.atlas .map-pan{overflow:auto hidden;scrollbar-width:none}
+.atlas .pan-hint,.corner,.atlas .notice{position:absolute;z-index:4}
+.atlas .page-title{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+.atlas{--portrait-size:clamp(90px,10vw,148px);--atlas-rail:170px}
+.atlas .world-body{display:grid;grid-template-columns:var(--atlas-rail) minmax(0,1fr)}
+.atlas .rail{padding:calc(var(--portrait-size) + 10px) 8px 10px;overflow:auto;min-height:0}
+.atlas .rail-bottom{padding:4px 0 0}
+.atlas .mast-right{margin:0;gap:6px;flex-wrap:wrap}
+.atlas .resources{width:100%;flex-wrap:wrap}
+.atlas .save-label{display:none}
+.atlas .atlas-menu{display:none}
+.atlas .rail .season-tabs{display:grid;grid-template-columns:1fr 1fr;margin:8px 0}
+.atlas .rail .season-tabs button{min-width:0;padding:4px 2px;color:#ffebc1}
+.atlas .rail .season-tabs [aria-pressed=true]{color:#2f2418;background:#f2ca89}
+.corner{top:0;left:0;display:flex;align-items:flex-start;color:#fff4ce;text-shadow:0 2px 4px #000}
+.corner-face{width:var(--portrait-size);aspect-ratio:1;border:0;border-bottom:4px solid #e6bc76;border-right:4px solid #e6bc76;border-radius:0 0 100% 0;background:#163331;color:#ffe4ae;overflow:hidden;display:grid;place-items:start;padding:0;box-shadow:0 3px 14px #0007}
+.corner-face>svg:not(.avatar){margin:18%}
+.corner-face :is(.pixel-hero,.painted-hero,.avatar){width:85%!important;height:85%!important;border-radius:0;box-shadow:none}
+.corner .identity,.corner>span{padding:6px 12px;margin:12px 0 0 -7px;background:#10292de8;border:1px solid #c7a86a;border-radius:9px;color:#ffe5af;text-align:left}
+.identity h2{font-size:17px;max-width:22vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.atlas .pan-hint{bottom:14px;width:100%;text-align:center;color:white;text-shadow:0 1px 3px black,0 1px 5px black;pointer-events:none}
+.atlas .notice{top:24%;left:10%;width:80%}
+.duel .duel-field{align-items:flex-start;min-height:0;padding-bottom:44px}
+.duel .duel-hud{gap:4px;border-radius:10px;padding:9px}
+.duel .duel-hud strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.duel .duel-hud progress{height:18px;appearance:none;border:1px solid #ac925c;border-radius:5px;overflow:hidden}
+.duel-hud progress::-webkit-progress-bar{background:#320e19}
+.duel-hud progress::-webkit-progress-value{background:linear-gradient(#aff27c,#34965c)}
+.duelist:nth-child(2) progress::-webkit-progress-value{background:linear-gradient(#ff9773,#bb3840)}
+.still-face{width:min(160px,92%);aspect-ratio:1;margin:18px auto 9px;border-radius:12px;overflow:hidden;box-shadow:0 0 0 3px #dcb271,0 6px 16px #0008;background:#1a3033}
+.still-face>*{width:100%!important;height:100%!important;object-fit:cover}
+.duel .battle-state{background:#172a2be6;border-radius:5px;line-height:24px;min-height:24px;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.duel .duel-impact{top:100%;bottom:auto;font-size:13px}
+.strike-item{position:absolute;top:58%;pointer-events:none;filter:drop-shadow(0 4px 5px #0008);font-size:40px}
+.strike-item img,.strike-item .iart{width:clamp(42px,10vw,76px)!important;height:auto!important;display:block}
+.strike-item img{filter:url(#item-silhouette) brightness(1.35)}
+.still-face>img{image-rendering:pixelated}
+.duel .combat-result p{min-height:3em}
+.duel .duel-hud{grid-template-columns:minmax(0,1fr)}
+@media(prefers-reduced-motion:reduce){.strike-item{left:50%!important;transform:translate(-50%,-50%)!important}}
+@media(max-width:800px){
+ .atlas .town-map.seasonal{width:max(100%,160dvh)}
+ .atlas .pan-hint{display:block;font-size:12px}
+ .atlas .world-body{display:block}
+ .atlas .atlas-menu{display:grid;position:absolute;z-index:7;top:calc(var(--portrait-size) + 8px);left:8px;background:#15332e}
+ .atlas .rail{display:none}
+ .atlas .rail.rail-open{display:flex;position:absolute;z-index:6;inset:calc(var(--portrait-size) + 46px) auto auto 8px;width:175px;max-height:calc(100dvh - var(--portrait-size) - 54px);padding:10px;border-radius:8px}
+ .atlas .corner .identity,.corner>span{margin:6px 0 0 -8px;padding:3px 6px}
+ .identity h2{font-size:13px}
+ .identity small{font-size:10px}
+ .duel .duel-field{gap:6%}
+ .duel .duelist{width:47%}
+ .duel .duel-hud{grid-template-columns:minmax(0,1fr)}
+}
