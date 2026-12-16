@@ -1,3 +1,5 @@
+import { buildings } from './townBuildings'
+import { TownEffects, Weather } from './TownEffects'
 import { useLayoutEffect, useRef } from 'react'
 import { seasons, seasonLabels } from './sceneAssets'
 import { art } from './art'
@@ -24,16 +26,6 @@ const paths = {
 export function Icon({id,size=20}:{id:keyof typeof paths;size?:number}) {
   return <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinejoin="round" strokeLinecap="round"><path d={paths[id]}/></svg>
 }
-const buildings: {id:Place; outline:string}[] = [
-  {id:'tavern',outline:'327,177 356,125 402,130 416,91 457,82 536,117 523,138 532,169 526,195 419,216 338,196'},
-  {id:'smith',outline:'975,91 1002,72 1005,43 1024,44 1023,76 1073,62 1112,90 1102,119 987,125'},
-  {id:'dungeon',outline:'247,37 275,22 302,5 326,19 344,36 372,33 372,74 248,68'},
-  {id:'arena',outline:'761,203 779,184 819,175 887,172 928,184 948,204 946,242 913,260 865,276 824,269 768,249'},
-  {id:'magic',outline:'193,196 214,168 228,132 245,170 266,196 254,209 254,266 203,267 199,204'},
-  {id:'casino',outline:'1055,165 1088,129 1134,135 1178,88 1205,112 1234,121 1245,165 1234,177 1234,239 1170,253 1067,238'},
-  {id:'district',outline:'619,50 666,36 685,9 700,22 715,2 747,5 756,23 770,12 784,38 823,46 821,63 623,66'},
-  {id:'mine',outline:'33,99 64,68 108,58 148,80 156,125 132,151 68,160 40,143'},
-]
 export function TownMap({open,season}:{open:(p:Place)=>void;season:number}) {
   const pan=useRef<HTMLDivElement>(null)
   useLayoutEffect(()=>{
@@ -41,13 +33,24 @@ export function TownMap({open,season}:{open:(p:Place)=>void;season:number}) {
     if(el)el.scrollLeft=(el.scrollWidth-el.clientWidth)/2
   },[])
   return <section className="town-guide">
-    <p className="pan-hint">↔ Húzd oldalra a térképet a többi épülethez.</p><div ref={pan} className="map-pan"><div className={'town-map seasonal '+seasons[season]}><img src={art('valley-'+seasons[season])} alt={'Pecsétváros · '+seasonLabels[season]} fetchPriority="high"/>
-    <svg viewBox="0 0 1254 705" preserveAspectRatio="none" className="building-map" aria-label="Városi épületek">
-      {buildings.map(({id,outline})=><polygon transform={'translate(0 '+[173,181,173,170][season]+')'} key={id} points={outline} tabIndex={0} role="button"
-        aria-label={places[id][0]} onClick={()=>open(id)} onKeyDown={e=>{
-          if(e.key==='Enter'||e.key===' '){e.preventDefault();open(id)}
-        }}><title>{places[id][0]}</title></polygon>)}
-    </svg><div className="weather" aria-hidden="true">{Array.from({length:28},(_,i)=><i key={i} style={{left:(i*37%100)+'%',animationDelay:-(i*1.73)+'s',animationDuration:(5+i%6)+'s'}}/>)}</div>
-    </div></div>
-    </section>
+    <p className="pan-hint">↔ Húzd oldalra a térképet a többi épülethez.</p>
+    <div ref={pan} className="map-pan">
+      <div className={'town-map seasonal '+seasons[season]}>
+        <img src={art('valley-'+seasons[season])} alt={'Pecsétváros · '+seasonLabels[season]} fetchPriority="high"/>
+        <svg viewBox="0 0 1672 941" preserveAspectRatio="none" className="building-map" aria-label="Városi épületek">
+          <TownEffects season={season}/>
+          {buildings.map(({id,outline,dy,lights})=><g key={id} transform={'translate(0 '+dy[season]+')'}>
+            {lights.map(([x,y],i)=><ellipse key={i} className="town-light" pointerEvents="none"
+              cx={x} cy={y} rx={id==='smith'&&i===0?23:15} ry={19} fill="url(#lantern)"
+              style={{animationDelay:-(x%19)*.17+'s',animationDuration:(1.6+y%7*.23)+'s'}}/>)}
+            <path className="town-place" d={outline} tabIndex={0} role="button"
+              aria-label={places[id][0]} onClick={()=>open(id)} onKeyDown={e=>{
+                if(e.key==='Enter'||e.key===' '){e.preventDefault();open(id)}
+              }}><title>{places[id][0]}</title></path>
+          </g>)}
+        </svg>
+        <Weather season={season}/>
+      </div>
+    </div>
+  </section>
 }

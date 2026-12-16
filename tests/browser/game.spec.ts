@@ -359,3 +359,28 @@ test('idézés léptetett visszajátszásban',async({page},info)=>{
   await page.screenshot({path:info.outputPath('idezes.png')})
 })
 
+
+test('élő várostérkép és csökkentett mozgás', async ({page},info)=>{
+  await page.emulateMedia({reducedMotion:'no-preference'})
+  await page.goto('/')
+  await page.getByRole('button',{name:'Új helyi profil'}).click()
+  const map=page.locator('.town-map')
+  await expect(map.locator('.town-place')).toHaveCount(8)
+  for(const place of await map.locator('.town-place').all()){
+    await expect(place.locator('..').locator('.town-light').first()).toBeVisible()
+    if(info.project.name==='asztali') {
+      await place.hover()
+      await expect(place).toHaveCSS('stroke','rgb(255, 246, 188)')
+    }
+  }
+  for(const selector of ['.town-light','.forge-smoke circle','.river-current path','.weather i']){
+    const animated=map.locator(selector).first()
+    await expect.poll(()=>animated.evaluate(el=>Number(el.getAnimations()[0]?.currentTime))).toBeGreaterThan(0)
+  }
+  await page.screenshot({path:info.outputPath('town.png')})
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await expect(map.locator('.weather')).toBeHidden()
+  await expect(map.locator('.forge-smoke')).toBeHidden()
+  await expect(map.locator('.river-current')).toBeHidden()
+  await expect(map.locator('.town-light').first()).toHaveCSS('animation-name','none')
+})

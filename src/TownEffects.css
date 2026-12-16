@@ -1,0 +1,84 @@
+.town-place {
+  fill: transparent;
+  stroke: transparent;
+  stroke-linejoin: round;
+  stroke-width: 1.6;
+  vector-effect: non-scaling-stroke;
+  cursor: pointer;
+  transition: stroke .14s, fill .14s;
+}
+.town-place:is(:hover,:focus-visible) {
+  stroke: #fff6bc;
+  fill: #ffda6f22;
+  filter: drop-shadow(0 0 2px #ffa72d);
+  outline: none;
+}
+.town-light { animation: lantern-flicker ease-in-out infinite }
+@keyframes lantern-flicker {
+  0%,100% { opacity: .68 }
+  21%,58%,85% { opacity: 1 }
+  32%,71% { opacity: .47 }
+  43% { opacity: .81 }
+}
+.river-current {
+  fill: none;
+  stroke: #e1ffff;
+  stroke-linecap: round;
+  stroke-dasharray: 9 23 2 7 15 47 4 24 1 32;
+}
+.river-current path { animation: downstream linear infinite }
+@keyframes downstream { to { stroke-dashoffset: -164 } }
+.forge-smoke circle { animation: chimney 5.6s linear infinite }
+.forge-smoke circle:nth-child(odd) { animation-name: chimney-wisp }
+@keyframes chimney {
+  0% { transform: translate(0,-5px) scale(.5); opacity: 0 }
+  15% { transform: translate(5px,-23px); opacity: .94 }
+  55% { transform: translate(52px,-62px) scale(1.7); opacity: .68 }
+  100% { transform: translate(144px,-90px) scale(2.5); opacity: 0 }
+}
+@keyframes chimney-wisp {
+  0% { transform: translate(0,-5px) scale(.5); opacity: 0 }
+  16% { transform: translate(14px,-26px); opacity: .93 }
+  50% { transform: translate(42px,-68px) scale(1.35); opacity: .67 }
+  100% { transform: translate(124px,-115px) scale(2.2); opacity: 0 }
+}
+.weather { position:absolute; inset:0; pointer-events:none; overflow:hidden }
+.weather i {
+  position:absolute;
+  top:-5%;
+  width:4px;
+  height:4px;
+  border-radius:50%;
+  background:#fff;
+  box-shadow:0 0 3px #fff9;
+  animation:townfall linear infinite;
+}
+.weather i:nth-child(3n) { opacity:.62; --wind:-1 }
+.spring .weather i, .autumn .weather i {
+  width:10px;
+  height:6px;
+  background:linear-gradient(35deg,#e77ca0,#fff0f2);
+  border-radius:90% 15% 80% 10%;
+  box-shadow:0 1px 2px #51241666;
+}
+.autumn .weather i { width:13px; height:8px; background:linear-gradient(35deg,#9c3010,#ff9823) }
+.autumn .weather i:nth-child(even) { background:linear-gradient(35deg,#ce6414,#ffe377) }
+.autumn .weather i::before { content:''; position:absolute; width:85%; height:1px; background:#913411ab; transform:translate(-2px,5px) rotate(-24deg) }
+.summer .weather i { background:#fffda3; box-shadow:0 0 5px 2px gold; animation-name:townflies }
+@keyframes townfall {
+  0% { translate:0 0; transform:rotate(0) }
+  25% { translate:calc(40px * var(--wind,1)) 28dvh; transform:rotate(95deg) rotateX(60deg) }
+  50% { translate:5px 56dvh; transform:rotate(185deg) }
+  75% { translate:calc(55px * var(--wind,1)) 84dvh; transform:rotate(270deg) rotateX(65deg) }
+  100% { translate:16px 112dvh; transform:rotate(390deg) }
+}
+@keyframes townflies {
+  0%,100% { opacity:0; transform:translate(0,0) }
+  32% { opacity:1; transform:translate(14px,-26px) }
+  52% { opacity:.2; transform:translate(31px,-19px) }
+  77% { opacity:.9; transform:translate(45px,-42px) }
+}
+@media (prefers-reduced-motion:reduce) {
+  .weather,.forge-smoke,.river-current { display:none }
+  .town-light { animation:none; opacity:.8 }
+}
