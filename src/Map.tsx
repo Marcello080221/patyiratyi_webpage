@@ -1,3 +1,4 @@
+import { River } from './River'
 import { buildings } from './townBuildings'
 import { TownEffects, Weather } from './TownEffects'
 import { useLayoutEffect, useRef } from 'react'
@@ -27,6 +28,7 @@ export function Icon({id,size=20}:{id:keyof typeof paths;size?:number}) {
   return <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinejoin="round" strokeLinecap="round"><path d={paths[id]}/></svg>
 }
 export function TownMap({open,season}:{open:(p:Place)=>void;season:number}) {
+  const panorama=useRef<HTMLImageElement>(null)
   const pan=useRef<HTMLDivElement>(null)
   useLayoutEffect(()=>{
     const el=pan.current
@@ -36,7 +38,8 @@ export function TownMap({open,season}:{open:(p:Place)=>void;season:number}) {
     <p className="pan-hint">↔ Húzd oldalra a térképet a többi épülethez.</p>
     <div ref={pan} className="map-pan">
       <div className={'town-map seasonal '+seasons[season]}>
-        <img src={art('valley-'+seasons[season])} alt={'Pecsétváros · '+seasonLabels[season]} fetchPriority="high"/>
+        <img key={seasons[season]} ref={panorama} src={art('valley-'+seasons[season])} alt={'Pecsétváros · '+seasonLabels[season]} fetchPriority="high"/>
+        <River key={season} season={seasons[season]} panorama={panorama}/>
         <svg viewBox="0 0 1672 941" preserveAspectRatio="none" className="building-map" aria-label="Városi épületek">
           <TownEffects season={season}/>
           {buildings.map(({id,outline,dy,lights})=><g key={id} transform={'translate(0 '+dy[season]+')'}>

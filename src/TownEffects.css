@@ -20,24 +20,17 @@
   32%,71% { opacity: .47 }
   43% { opacity: .81 }
 }
-.river-current {
-  fill: none;
-  stroke: #e1ffff;
-  stroke-linecap: round;
-  stroke-dasharray: 9 23 2 7 15 47 4 24 1 32;
-}
-.river-current path { animation: downstream linear infinite }
-@keyframes downstream { to { stroke-dashoffset: -164 } }
+.river-current { position:absolute; pointer-events:none; }
 .forge-smoke circle { animation: chimney 5.6s linear infinite }
 .forge-smoke circle:nth-child(odd) { animation-name: chimney-wisp }
 @keyframes chimney {
-  0% { transform: translate(0,-5px) scale(.5); opacity: 0 }
+  0% { transform: translate(0,-4px) scale(.47); opacity: .68 }
   15% { transform: translate(5px,-23px); opacity: .94 }
   55% { transform: translate(52px,-62px) scale(1.7); opacity: .68 }
   100% { transform: translate(144px,-90px) scale(2.5); opacity: 0 }
 }
 @keyframes chimney-wisp {
-  0% { transform: translate(0,-5px) scale(.5); opacity: 0 }
+  0% { transform: translate(0,-4px) scale(.47); opacity: .68 }
   16% { transform: translate(14px,-26px); opacity: .93 }
   50% { transform: translate(42px,-68px) scale(1.35); opacity: .67 }
   100% { transform: translate(124px,-115px) scale(2.2); opacity: 0 }
@@ -65,6 +58,19 @@
 .autumn .weather i:nth-child(even) { background:linear-gradient(35deg,#ce6414,#ffe377) }
 .autumn .weather i::before { content:''; position:absolute; width:85%; height:1px; background:#913411ab; transform:translate(-2px,5px) rotate(-24deg) }
 .summer .weather i { background:#fffda3; box-shadow:0 0 5px 2px gold; animation-name:townflies }
+
+.winter .weather i {
+  animation-name: snow-descent;
+  animation-direction: normal;
+  box-shadow: 0 0 2px #fff9;
+}
+@keyframes snow-descent {
+  from { transform:translate3d(0,0,0) }
+  25% { transform:translate3d(calc(14px * var(--wind,1)),28dvh,0) }
+  50% { transform:translate3d(4px,56dvh,0) }
+  75% { transform:translate3d(calc(23px * var(--wind,1)),84dvh,0) }
+  to { transform:translate3d(10px,112dvh,0) }
+}
 @keyframes townfall {
   0% { translate:0 0; transform:rotate(0) }
   25% { translate:calc(40px * var(--wind,1)) 28dvh; transform:rotate(95deg) rotateX(60deg) }

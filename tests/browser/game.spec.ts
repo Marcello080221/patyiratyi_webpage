@@ -373,14 +373,62 @@ test('élő várostérkép és csökkentett mozgás', async ({page},info)=>{
       await expect(place).toHaveCSS('stroke','rgb(255, 246, 188)')
     }
   }
-  for(const selector of ['.town-light','.forge-smoke circle','.river-current path','.weather i']){
+  for(const selector of ['.town-light','.forge-smoke circle','.weather i']){
     const animated=map.locator(selector).first()
     await expect.poll(()=>animated.evaluate(el=>Number(el.getAnimations()[0]?.currentTime))).toBeGreaterThan(0)
   }
+  const river=map.locator('canvas.river-current')
+  const surface=()=>river.evaluate(el=>{
+    const ctx=(el as HTMLCanvasElement).getContext('2d')!
+    const sample=ctx.getImageData(270,195,40,20).data
+    return Array.from(sample).reduce((sum,value)=>sum+value,0)
+  })
+  const before=await surface()
+  await expect.poll(surface).toBeGreaterThan(0)
+  await expect.poll(surface).not.toBe(before)
   await page.screenshot({path:info.outputPath('town.png')})
   await page.emulateMedia({reducedMotion:'reduce'})
   await expect(map.locator('.weather')).toBeHidden()
   await expect(map.locator('.forge-smoke')).toBeHidden()
   await expect(map.locator('.river-current')).toBeHidden()
   await expect(map.locator('.town-light').first()).toHaveCSS('animation-name','none')
+})
+
+test('hóesés lefelé és folyómeder mind a négy évszakban', async ({page},info)=>{
+  const mobile=info.project.name==='mobil'
+  await page.emulateMedia({reducedMotion:'no-preference'})
+  await page.goto('/')
+  await page.getByRole('button',{name:'Új helyi profil'}).click()
+  for(const name of ['Tél','Tavasz','Nyár','Ősz']){
+    if(mobile)await page.getByRole('button',{name:'Helyszínek menü'}).click()
+    await page.getByRole('button',{name,exact:true}).click()
+    const river=page.locator('.river-current')
+    await expect.poll(()=>river.evaluate(el=>{
+      const ctx=(el as HTMLCanvasElement).getContext('2d')!
+      const pixels=ctx.getImageData(0,0,ctx.canvas.width,ctx.canvas.height).data
+      let count=0
+      for(let i=3;i<pixels.length;i+=4)if(pixels[i])count++
+      return count
+    })).toBeGreaterThan(30000)
+    await expect.poll(()=>river.evaluate(el=>{
+      const ctx=(el as HTMLCanvasElement).getContext('2d')!
+      return [ctx.getImageData(350,91,1,1).data[3],ctx.getImageData(94,291,1,1).data[3]]
+    })).toEqual([0,0])
+    await page.screenshot({path:info.outputPath(name+'.png')})
+    if(name!=='Tél')continue
+    const down=await page.locator('.weather i').evaluateAll(flakes=>{
+      const animations=flakes.map(el=>el.getAnimations()[0])
+      const times=animations.map(anim=>anim.effect!.getTiming())
+      animations.forEach(anim=>{anim.pause();anim.effect!.updateTiming({delay:0})})
+      let last=flakes.map(()=>-Infinity)
+      for(let step=0;step<40;step++){
+        animations.forEach((anim,i)=>{anim.currentTime=Number(times[i].duration)*step/40})
+        const positions=flakes.map(el=>el.getBoundingClientRect().top)
+        if(positions.some((y,i)=>y<=last[i]))return false
+        last=positions
+      }
+      return last.every(y=>y>innerHeight)
+    })
+    expect(down).toBe(true)
+  }
 })
